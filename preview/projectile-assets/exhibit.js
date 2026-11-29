@@ -297,6 +297,53 @@ function createProjectileExhibit(canvas) {
   const sparks=Array.from({length:13},()=>particle(flashMap,0xffd486,true));
   const dust=Array.from({length:6},()=>particle(dustMap,0x8b8581,false));
   const drift=Array.from({length:9},()=>particle(dustMap,0xbb987b,false));
+  // Group camera-facing quads by texture/blend mode for the mobile GPU.
+  // Keep the existing particle poses, opacity curves and camera-specific sizing.
+  function dustBatch(parent,sprites){
+    const n=sprites.length,positions=new T.Float32BufferAttribute(new Float32Array(n*12),3);
+    const colors=new T.Float32BufferAttribute(new Float32Array(n*16),4);
+    const uv=[],indices=[];
+    for(let i=0;i<n;i++){
+      uv.push(0,0,1,0,1,1,0,1);
+      const j=i*4;indices.push(j,j+1,j+2,j,j+2,j+3);
+      parent.remove(sprites[i]);
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',positions.setUsage(T.DynamicDrawUsage));
+    geometry.setAttribute('color',colors.setUsage(T.DynamicDrawUsage));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geometry.setIndex(indices);
+    const {map,blending}=sprites[0].material;
+    const material=new T.MeshBasicMaterial({map,blending,vertexColors:true,transparent:true,depthWrite:false,toneMapped:false});
+    const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;parent.add(mesh);
+    return camera=>{
+      if(!parent.visible)return;
+      const m=camera.matrixWorld.elements;
+      for(let i=0;i<n;i++){
+        const p=sprites[i],mat=p.material,c=Math.cos(mat.rotation),s=Math.sin(mat.rotation);
+        for(let k=0;k<4;k++){
+          const x=((k===1||k===2)?.5:-.5)*p.scale.x,y=(k>=2?.5:-.5)*p.scale.y;
+          const u=c*x-s*y,v=s*x+c*y,j=4*i+k;
+          positions.setXYZ(j,p.position.x+m[0]*u+m[4]*v,p.position.y+m[1]*u+m[5]*v,p.position.z+m[2]*u+m[6]*v);
+          colors.setXYZW(j,mat.color.r,mat.color.g,mat.color.b,mat.opacity);
+        }
+      }
+      positions.needsUpdate=true;colors.needsUpdate=true;
+    };
+  }
+  const impactBatches=phoneView.matches ? [
+    dustBatch(burst,[core,...sparks]),dustBatch(burst,[...dust,...drift]),dustBatch(wave,curls)
+  ] : [];
+  if(phoneView.matches){
+    const warm=()=>{
+      const materials=new T.Group();
+      for(const obj of [stain,...burst.children,...wave.children,...chips.slice(0,3)]){
+        const proxy=obj.clone(false);proxy.visible=true;materials.add(proxy);
+        if(obj.material.map)renderer.initTexture(obj.material.map);
+      }
+      renderer.compileAsync(materials,flightCamera,scene).catch(()=>{});
+    };
+    if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});else setTimeout(warm,100);
+  }
   function drawImpact(age,size){
     burst.visible=age>=0 && age<1;
     if(!burst.visible)return;
@@ -325,7 +372,7 @@ function createProjectileExhibit(canvas) {
     });
   }
   function ease(t){t=Math.max(0,Math.min(1,t));return t*t*t*(10+t*(-15+6*t));}
-  let lastFrame,stationFlightKey=null;
+  let lastFrame,stationFlightKey=null,impactShadowKey=null;
   function render({w,h,start,muzzleY,x,y,theta,size,view,flight,inset,ready,preview,impactAge,editSpeed,editable}){
     const ratio=Math.min(devicePixelRatio||1,phoneView.matches?1:2);
     if(w!==previousWidth || h!==previousHeight || ratio!==previousRatio){
@@ -349,6 +396,12 @@ function createProjectileExhibit(canvas) {
     shadowCamera.updateProjectionMatrix();key.shadow.normalBias=.012*size;
     placeHarbour(rig.position.x,my-flight.y0*size-ball.scale.x,size,document.documentElement.dataset.theme==="tech");
     const landed=!ready && flight.T>0 && flight.time>=flight.T;
+    // At contact the carriage, light and ground have stopped moving. The dust
+    // and chips receive lighting but do not cast shadows into the deck map.
+    const shadowKey=phoneView.matches && landed ? [size,theta,flight.y0,preview?.theta,preview?.y0,preview?.v0].join('/') : null;
+    renderer.shadowMap.autoUpdate=shadowKey===null;
+    if(shadowKey!==null && shadowKey!==impactShadowKey)renderer.shadowMap.needsUpdate=true;
+    impactShadowKey=shadowKey;
     const landedAge=landed?(impactAge<0?Infinity:impactAge):0;
     updateEarth(size,my-flight.y0*size-ball.scale.x,rig.position.y-1.118*size,rig.position.x,ball,document.documentElement.dataset.theme==="tech",mx,flight.time,flight.vx,landedAge);
     const phase=ready?0:Math.min(1,flight.time/Math.max(.001,flight.T));
@@ -451,6 +504,7 @@ function createProjectileExhibit(canvas) {
       rig.visible=false;
       renderer.setViewport(0,0,iw,ih);renderer.setScissor(0,0,iw,ih);renderer.setScissorTest(true);
       frameStain(portraitCamera,ih,size,impactAge,landed);
+      if(landed)for(const update of impactBatches)update(portraitCamera);
       renderer.render(scene,portraitCamera);
       const source=renderer.domElement;
       const sw=Math.floor(iw*ratio),sh=Math.floor(ih*ratio);
@@ -462,6 +516,7 @@ function createProjectileExhibit(canvas) {
     }
     pendingSetup.visible=Boolean(setup);
     frameStain(flightCamera,h,size,impactAge,landed);
+    if(landed)for(const update of impactBatches)update(flightCamera);
     if(fetchEnabled && landed)showFetch(impactAge,size,h);
     const activeRig=setup?pendingSetup:rig;
     const depth=-activeRig.position.clone().applyMatrix4(flightCamera.matrixWorldInverse).z;
@@ -484,7 +539,7 @@ function createProjectileExhibit(canvas) {
       stationCam.position.y+=(top+bottom)*size/2;
       stationCam.position.z+=45*size;
       stationCam.updateProjectionMatrix();stationCam.updateMatrixWorld();
-      const stationKey=phoneView.matches && !editable ? [width,height,ratio,theta,editSpeed,flight.y0].join('/') : null;
+      const stationKey=phoneView.matches && (!editable || (landed && !setup && landedAge<1.65)) ? [editable,focusedCue,cuePulse,width,height,ratio,theta,editSpeed,flight.y0].join('/') : null;
       if(stationKey===null || stationKey!==stationFlightKey)drawStation();
       stationFlightKey=stationKey;
     }else stationFlightKey=null;
@@ -637,7 +692,7 @@ function createProjectileExhibit(canvas) {
     }
     ctx.restore();
   };
-  render.setCueOpacity=function(opacity,active){
+  render.setCueOpacity=function(opacity,active,redraw=true){
     cuePulse=opacity;focusedCue=active;
     function level(key,base){
       if(active)return key===active?1:.2;
@@ -651,7 +706,7 @@ function createProjectileExhibit(canvas) {
     arcMaterial.opacity=level('theta',1);
     for(const material of liftCueMaterials)material.opacity=level('y0',.94);
     initialVector.line.material.opacity=initialVector.cone.material.opacity=level('v0',.98);
-    drawStation();renderer.render(scene,flightCamera);
+    if(redraw){drawStation();renderer.render(scene,flightCamera);}
   };
   render.impactDurationMs=fetchEnabled?4750:1650;
   render.cameraFrame=()=>lastFrame;

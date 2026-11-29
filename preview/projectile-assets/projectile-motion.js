@@ -465,14 +465,19 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const landingRange=document.createElement('output');
   landingRange.className='landing-range';landingRange.hidden=true;
   trajCanvas.parentElement.append(landingRange);
+  let rangeLayoutKey=null;
   function placeRange(model,project,w,h){
     const end=project(model.R,0);
     landingRange.hidden=!(launched && model.T>0 && state.t>=model.T && !state.playing &&
       end.x>=0 && end.x<=w && end.y>=0 && end.y<=h);
-    if(landingRange.hidden)return;
+    if(landingRange.hidden){rangeLayoutKey=null;return;}
     const reading=model.R.toFixed(2)+' m';
     if(landingRange.textContent!==reading)landingRange.textContent=reading;
     const width=landingRange.offsetWidth,height=landingRange.offsetHeight;
+    const insetBounds=ballInset.hidden?null:ballInset.getBoundingClientRect();
+    const key=[w,h,end.x,end.y,model.R,model.T,width,height,view.yaw,view.pitch,view.zoom,insetBounds?.width,insetBounds?.height].join('/');
+    if(key===rangeLayoutKey)return;
+    rangeLayoutKey=key;
     const curve=[];
     for(let i=0;i<=80;i++){
       const point=posAtTime(model.T*i/80,model);
@@ -507,7 +512,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function paintCues(){
     const phase=(performance.now()-cueStart)*2*Math.PI/1500;
     const opacity=reducedMotion.matches?1:.85+.15*Math.cos(phase);
-    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue);
+    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!(phoneView.matches && impactFrame));
   }
   function syncCues(enabled){
     if(enabled && !cueTimer){
