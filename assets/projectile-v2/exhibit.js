@@ -325,7 +325,7 @@ function createProjectileExhibit(canvas) {
     });
   }
   function ease(t){t=Math.max(0,Math.min(1,t));return t*t*t*(10+t*(-15+6*t));}
-  let lastFrame;
+  let lastFrame,stationFlightKey=null;
   function render({w,h,start,muzzleY,x,y,theta,size,view,flight,inset,ready,preview,impactAge,editSpeed,editable}){
     const ratio=Math.min(devicePixelRatio||1,phoneView.matches?1:2);
     if(w!==previousWidth || h!==previousHeight || ratio!==previousRatio){
@@ -392,7 +392,7 @@ function createProjectileExhibit(canvas) {
       const extent=new T.Box3().setFromObject(pendingSetup);
       for(const x of [extent.min.x,extent.max.x])for(const y of [extent.min.y,extent.max.y])for(const z of [extent.min.z,extent.max.z])include(x,y,z);
     }
-    const carriage=new T.Box3().setFromObject(rig,true);
+    const carriage=new T.Box3().setFromObject(rig,!phoneView.matches);
     for(const x of [carriage.min.x,carriage.max.x])for(const y of [carriage.min.y,carriage.max.y])for(const z of [carriage.min.z,carriage.max.z])include(x,y,z);
     for(let i=0;i<=32;i++){
       const t=flight.time*i/32;
@@ -484,8 +484,10 @@ function createProjectileExhibit(canvas) {
       stationCam.position.y+=(top+bottom)*size/2;
       stationCam.position.z+=45*size;
       stationCam.updateProjectionMatrix();stationCam.updateMatrixWorld();
-      drawStation();
-    }
+      const stationKey=phoneView.matches && !editable ? [width,height,ratio,theta,editSpeed,flight.y0].join('/') : null;
+      if(stationKey===null || stationKey!==stationFlightKey)drawStation();
+      stationFlightKey=stationKey;
+    }else stationFlightKey=null;
     renderer.render(scene,flightCamera);
     return function project(horizontal,height){
       v.set(mx+horizontal*size,my+(height-flight.y0)*size,0).project(flightCamera);

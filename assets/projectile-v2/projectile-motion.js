@@ -519,6 +519,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       renderExhibit.setCueOpacity(1);
     }
   }
+  let lastInsetPaint=-Infinity;
   function drawTrajectory() {
     const {ctx,w,h} = setupCanvas(trajCanvas);
     const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
@@ -557,7 +558,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const floor=h-9+box.bottom;
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
-    const inset=ballInset.hidden?null:setupCanvas(insetCanvas);
+    const frameTime=performance.now();
+    const insetDue=!phoneView.matches || (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=65;
+    const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
+    if(inset)lastInsetPaint=frameTime;
+    if(ballInset.hidden)lastInsetPaint=-Infinity;
     const preview=draft.theta!==state.theta || draft.v0!==state.v0 || draft.y0!==state.y0 ? draft : null;
     previewLabel.hidden=!preview;
     if(preview)previewLabel.textContent=labLanguage.pick("Preview","預覽");
@@ -821,6 +826,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     updateUI();
   });
   const speedChart=document.querySelector('.speed-chart');
+  let tickLayout='';
+  const resetTickLayout=()=>{tickLayout=''};
+  window.addEventListener('resize',resetTickLayout);
+  document.fonts?.addEventListener('loadingdone',resetTickLayout);
   function drawSpeedChart(p,t){
     const speedAt=time=>Math.hypot(p.vx,p.vy0-gravity*time);
     const ceiling=Math.max(5,5*Math.ceil(Math.max(speedAt(0),speedAt(p.T))/5));
@@ -855,6 +864,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     speedChart.querySelector('.mid').textContent=ceiling/2;
     speedChart.querySelector('.end-time').textContent=p.T.toFixed(2);
     speedChart.querySelector('output').textContent=speedAt(t).toFixed(2)+' m/s';
+    const layout=[p.T,minimumTime,ceiling,speedAt(minimumTime),reveal,document.documentElement.dataset.theme].join('/');
+    if(layout===tickLayout)return;
+    tickLayout=layout;
     for(const tick of speedChart.querySelectorAll('.upper,.mid,.zero-speed,.start-time,.end-time')){
       let crowded=false;
       if(reveal){
@@ -901,6 +913,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
   });
 }
+  let lastGraphPaint=-Infinity;
   function updateUI() {
 
     valTheta.textContent = `${draft.theta > 0 ? "+" : ""}${draft.theta}°`;
@@ -934,8 +947,12 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const curT = p.T > 0 ? Math.min(state.t, p.T) : 0;
     const cur = posAtTime(curT, p);
 
-    updateFlightPanels(p,curT,cur.vy);
-    drawSpeedChart(p,curT);
+    const now=performance.now();
+    if(!phoneView.matches || !state.playing || curT===0 || now-lastGraphPaint>=100){
+      updateFlightPanels(p,curT,cur.vy);
+      drawSpeedChart(p,curT);
+      lastGraphPaint=now;
+    }
     timeLabel.textContent = `${curT.toFixed(2)} / ${p.T.toFixed(2)} s`;
     timeReading.value = curT.toFixed(2) + " s";
     xReading.value = cur.x.toFixed(1) + " m";

@@ -339,7 +339,10 @@ function createEarthCut(T,scene){
   let previousDepth=NaN,previousOrigin=NaN;
   return function update(size,field,contact,wheelX,ball,night,originX,time,vx,landedAge){
     const wheelLevel=(contact-field)/size;
-    const depth=Math.min(-.35,wheelLevel);
+    // The distant ball has a minimum on-screen radius. That visual aid must
+    // not reshape the quay as the camera pulls back during a single flight.
+    const visualRadiusOffset=ball.scale.x/size-.235;
+    const depth=Math.min(-.35,wheelLevel-visualRadiusOffset);
     const rise=wheelLevel-depth;
     pedestal.setRise(rise);
     pedestal.position.set(-.65,wheelLevel,0);
