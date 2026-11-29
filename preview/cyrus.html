@@ -42,7 +42,7 @@
     .wheel{display:block;width:64px;height:64px;margin:auto;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:2px solid white;touch-action:none;cursor:crosshair}
     main {box-sizing:border-box;aspect-ratio:627/322;grid-template-columns:minmax(0,378fr) minmax(0,174fr);grid-template-rows:minmax(0,1fr);gap:3%;padding:4.3% 4% 5% 5%;align-items:stretch}
     body {container-type:inline-size}
-    main {padding:min(4.3vw,44px) min(4vw,41px) min(5vw,51px) min(5vw,51px)}
+    main {position:relative;--panel-inset:min(4.3vw,44px) min(4vw,41px) min(5vw,51px) min(5vw,51px);padding:var(--panel-inset)}
     .stage,.controls {width:100%;min-width:0;min-height:0}
     .stage .frame {height:100%;aspect-ratio:auto}
     .controls {box-sizing:border-box;border:1px solid #65798e;padding:8px;grid-template-columns:minmax(0,1fr);align-content:start;overflow:auto;
@@ -51,7 +51,7 @@
     main:fullscreen,main.expanded {width:100%;height:100dvh;max-width:none;aspect-ratio:auto}
     main.expanded {position:fixed;inset:0;z-index:10}
     @media(max-width:600px) and (orientation:portrait) {
-      main {aspect-ratio:auto;padding:8px;grid-template-columns:100%;grid-template-rows:auto auto;gap:8px}
+      main {aspect-ratio:auto;--panel-inset:8px;padding:var(--panel-inset);grid-template-columns:100%;grid-template-rows:auto auto;gap:8px}
       .stage {aspect-ratio:378/263}
       main:fullscreen,main.expanded {align-content:start;overflow:auto}
     }
@@ -80,19 +80,19 @@
     @keyframes colourChange{0%{color:#ff5555}50%{color:#60ddff}100%{color:#86ee84}}
     @media(prefers-reduced-motion:reduce){#demoPicture *{animation:none}}
     .dimensions{position:absolute;top:6px;left:6px;display:flex;gap:4px}.dimensions button{width:36px;height:36px;color:white;background:#132232;border:1px solid #8aa5be;border-radius:4px}.dimensions [aria-pressed="true"]{background:#254f75;border-color:#92cbff}.controls [hidden]{display:none}
-    .frameRects {position:absolute;inset:1px;pointer-events:none;color:var(--ray-colour)}
-    .frameRects i {position:absolute;width:16px;height:9px;margin:-4.5px -8px;box-sizing:border-box;border:1.5px solid currentColor;animation:shrinkToEdge 1s linear infinite}
-    .frameRects i:nth-child(1){left:34%;top:0;--x:0px;--y:19px}
-    .frameRects i:nth-child(2){left:100%;top:37%;--x:-19px;--y:0px;animation-delay:-.75s}
-    .frameRects i:nth-child(3){left:67%;top:100%;--x:0px;--y:-19px;animation-delay:-.5s}
-    .frameRects i:nth-child(4){left:0;top:64%;--x:19px;--y:0px;animation-delay:-.25s}
-    @keyframes shrinkToEdge {from{transform:translate(var(--x),var(--y)) scale(1)}to{transform:translate(0,0) scale(0)}}
+    .frameRects {position:absolute;inset:0;pointer-events:none;color:var(--ray-colour)}
+    .frameRects i {position:absolute;box-sizing:border-box;border:1px solid currentColor;opacity:.65;animation:shrinkToPanels 1s linear infinite}
+    .frameRects i:nth-child(2){animation-delay:-.75s}
+    .frameRects i:nth-child(3){animation-delay:-.5s}
+    .frameRects i:nth-child(4){animation-delay:-.25s}
+    @keyframes shrinkToPanels {from{inset:0}to{inset:var(--panel-inset)}}
     @media(prefers-reduced-motion:reduce){.frameRects{display:none}}
     main:is(:fullscreen,.expanded) .frameRects{display:none}
     </style>
 </head>
 <body>
   <main aria-label="Simulation area">
+    <div class="frameRects" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <div class="stage"><svg class="frame" viewBox="0 -43 640 446" aria-label="Reflection at a plane mirror">
       <defs>
         <filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
@@ -121,7 +121,7 @@
       </g>
       <g id="dial" display="none" style="touch-action:none" fill="none"><circle r="39" stroke="#8ed275" stroke-width="2"/><g id="arm"><path d="M0 0 H39" stroke="#9fea6e" stroke-width="4"/><circle cx="39" r="9" fill="#9fea6e" stroke="white"/></g><circle r="40" stroke="transparent" stroke-width="22"/><text id="dialValue" y="5" text-anchor="middle" fill="white" stroke="#182018" stroke-width="3" paint-order="stroke" font-size="13"></text></g>
     </g></svg>
-    <div class="frameRects" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    
     <div class="dimensions" role="group" aria-label="View dimension"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><button id="fullscreen" type="button" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="white" stroke-width="1.7"><defs><path id="cornerArrow" d="M10 10 L3 3 M3 8 V3 H8"/></defs><use href="#cornerArrow"/><use href="#cornerArrow" transform="rotate(90 12 12)"/><use href="#cornerArrow" transform="rotate(180 12 12)"/><use href="#cornerArrow" transform="rotate(270 12 12)"/></svg></button>
     <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="355"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="80"></label><output id="colourValue"></output></div></details></div>
     <section class="controls" aria-label="Simulation controls">
@@ -588,7 +588,7 @@
       const channel=n=>{const k=(n+h/60)%6;return Math.round(255*(1-s*Math.max(0,Math.min(k,4-k,1))));};
       const rgb=[channel(5),channel(3),channel(1)];
       const hex='#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase();
-      document.querySelector('.stage').style.setProperty('--ray-colour',hex);
+      document.querySelector('main').style.setProperty('--ray-colour',hex);
       byId('filament').setAttribute('stroke',hex);
       byId('incident').parentElement.setAttribute('stroke',hex);
       byId('palmSides').style.setProperty('--beam-colour',hex); byId('core').setAttribute('fill',hex); byId('core').style.filter='drop-shadow(0 0 2px '+hex+')'; byId('halo').setAttribute('stroke',hex);byId('arrows').setAttribute('fill',hex);
