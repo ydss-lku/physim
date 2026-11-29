@@ -114,11 +114,11 @@
     <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="355"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="80"></label><output id="colourValue"></output></div></details></div>
     <section class="controls" aria-label="Simulation controls">
       <output id="angle"></output>
-      <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X<input id="sx" type="range" min="62" max="578" value="270"></label>
-      <label><span id="depthLabel">Source Y</span><input id="sy" type="range" min="62" max="298" value="280"></label>
+      <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><p id="axisHelp"></p><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
+      <label><span id="depthLabel">Source Y</span> <output id="zRead"></output><input id="sy" type="range" min="62" max="298" value="280"></label>
       <label>Rotate source <output id="sourceAngle"></output><input id="rotation" type="range" min="-180" max="180" step="0.1" value="20"></label>
       <label>Rotate plane mirror <output id="tiltValue"></output><input id="tilt" type="range" min="-90" max="90" value="0"></label>
-      <label>Mirror Y<input id="mirrorY" type="range" min="36" max="324" value="180"></label>
+      <label><span id="mirrorAxis">Mirror Y</span><input id="mirrorY" type="range" min="36" max="324" value="180"></label>
       <button id="secret" type="button" aria-label="Switch light source" aria-pressed="false">???</button></details><label>Mirror length<input id="mirrorLength" type="range" min="80" max="620" value="308"></label>
       <label id="pitchControl" hidden>Source pitch <output id="pitchValue"></output><input id="pitch" type="range" min="-85" max="85" step="0.1" value="0"></label><label id="sourceHeightControl" hidden>Source height (Y) <output id="sourceLevel"></output><input id="sourceHeight" type="range" min="0" max="150" value="30"></label><label id="heightControl" hidden>Mirror height <output id="mirrorLevel"></output><input id="mirrorHeight" type="range" min="10" max="150" value="65"></label>
       <button id="reset" type="button">Restore defaults</button>
@@ -251,6 +251,9 @@
       return new DOMPoint(0,-z,0,0).matrixTransform(floorProjection.inverse());
     }
     function switchView(value){
+      if(value===spatial)return;
+      viewCamera[Number(spatial)]=camera;
+      camera=viewCamera[Number(value)] || initialCamera();
       spatial=value;
       byId('view2').setAttribute('aria-pressed',String(!value));
       byId('view3').setAttribute('aria-pressed',String(value));
@@ -317,13 +320,16 @@
       byId('mirror').setAttribute('d','M'+(320-halfLength)+' 180 H'+(320+halfLength));
       const left=[320-halfLength*ny,mirrorY+halfLength*nx];
       const right=[320+halfLength*ny,mirrorY-halfLength*nx];
-      const level=+byId('sourceHeight').value, ceiling=+byId('mirrorHeight').value;
-      const pitch=+byId('pitch').value*rad;
+      const level=spatial?+byId('sourceHeight').value:0, ceiling=+byId('mirrorHeight').value;
+      const pitch=spatial?+byId('pitch').value*rad:0;
       const slope=Math.tan(pitch);
       byId('pitchValue').textContent=(pitch/rad).toFixed(1)+'°';
       const offset=elevation(spatial?level:0);
       byId('opticalPlane').setAttribute('transform','translate('+offset.x+' '+offset.y+')');
       byId('sourceLevel').textContent=level; byId('mirrorLevel').textContent=ceiling;
+      byId('xRead').textContent=x; byId('zRead').textContent=y;
+      byId('mirrorAxis').textContent=spatial?'Mirror depth (Z)':'Mirror Y';
+      byId('axisHelp').textContent=spatial?'X moves left/right, Y raises or lowers the source, and Z moves it front/back. In the 2D top view, X stays X and Z becomes Y.':'Top view: X runs left to right. Y runs top to bottom and corresponds to 3D depth (Z). Source height does not change this view.';
       byId('depthLabel').textContent=spatial?'Source depth (Z)':'Source Y';
       const palm=byId('gauntlet');
       const palmUp=elevation(1), localRotation=new DOMMatrix().rotate(-degrees);
@@ -349,7 +355,7 @@
       byId('mirrorFace').setAttribute('d',spatial?'M'+left+' L'+right+' l'+up.x+' '+up.y+' L'+(left[0]+up.x)+' '+(left[1]+up.y)+' Z':'');
       byId('sourceAngle').textContent = degrees.toFixed(1)+'°';
       byId('topGrip').setAttribute('d',spatial?'M'+(left[0]+up.x)+' '+(left[1]+up.y)+' L'+(right[0]+up.x)+' '+(right[1]+up.y):'');
-      const halfThickness = Number(byId('mirror').getAttribute('stroke-width')) / 2;
+      const halfThickness = spatial ? 0 : Number(byId('mirror').getAttribute('stroke-width')) / 2;
       const normalOffset = (x-320)*nx + (y-mirrorY)*ny;
       const along = (x-320)*ny - (y-mirrorY)*nx;
       const inside = level<=ceiling && Math.abs(normalOffset)<halfThickness && Math.abs(along)<=halfLength;
@@ -385,7 +391,7 @@
         const angle = cosine => (Math.acos(Math.min(1,Math.abs(cosine)*Math.cos(pitch)))/rad).toFixed(1);
         byId('angle').textContent = 'Incidence i = '+angle(dot)+'° · Reflection r = '+angle(rx*nx+ry*ny)+'°';
       } else {
-        byId('angle').textContent = inside ? 'Move the source outside the mirror' : contactHeight>ceiling && distance>0 ? 'Beam passes above the mirror' : 'Beam misses the mirror';
+        byId('angle').textContent = inside ? 'Move the source outside the mirror' : contactHeight>ceiling && distance>0 ? 'Beam passes above the mirror' : floorLimit<distance && distance>0 ? 'Beam reaches the floor before the mirror' : 'Beam misses the mirror';
       }
       updateDial();
       applyCamera();
@@ -425,7 +431,7 @@
     }
     document.querySelectorAll('input').forEach(input => input.addEventListener('input',draw));
     byId('reset').addEventListener('click', () => {
-      camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=355; byId('sat').value=80; paint(); selected = null;
+      viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=355; byId('sat').value=80; paint(); selected = null;
       for (const input of document.querySelectorAll('.controls input')) input.value = input.defaultValue;
       draw();
     });
@@ -505,6 +511,7 @@
     const world=byId('world'), fingers=new Map();
     const minZoom=1.23;
     function initialCamera(){return new DOMMatrix().translate(324,90).scale(minZoom).translate(-320,-180);}
+    const viewCamera=[null,null];
     let camera=initialCamera(); applyCamera(); new ResizeObserver(applyCamera).observe(svg);
     function setGlove(active){
       byId('filament').setAttribute('display',active?'inline':'none');
