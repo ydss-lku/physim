@@ -18,7 +18,7 @@
       gap: 8px;
       display: grid;
       place-items: center;
-      background: #151b25;
+      background: #10151d;
     }
     .controls {width:90%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;color:#e8eef7;font:14px system-ui}
     .controls label {display:grid}
@@ -81,7 +81,8 @@
     @media(prefers-reduced-motion:reduce){#demoPicture *{animation:none}}
     .dimensions{position:absolute;top:6px;left:6px;display:flex;gap:4px}.dimensions button{width:36px;height:36px;color:white;background:#132232;border:1px solid #8aa5be;border-radius:4px}.dimensions [aria-pressed="true"]{background:#254f75;border-color:#92cbff}.controls [hidden]{display:none}
     .frameRects {position:absolute;inset:0;pointer-events:none;color:var(--ray-colour)}
-    .frameRects i {position:absolute;box-sizing:border-box;border:1px solid currentColor;opacity:.65;animation:shrinkToPanels 1s linear infinite}
+    .frameRects i {position:absolute;box-sizing:border-box;border:2px solid currentColor;opacity:.75;animation:shrinkToPanels 1s linear infinite;
+      box-shadow:0 0 5px currentColor,inset 0 0 3px currentColor}
     .frameRects i:nth-child(2){animation-delay:-.75s}
     .frameRects i:nth-child(3){animation-delay:-.5s}
     .frameRects i:nth-child(4){animation-delay:-.25s}
