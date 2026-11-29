@@ -81,11 +81,15 @@
     @media(prefers-reduced-motion:reduce){#demoPicture *{animation:none}}
     .dimensions{position:absolute;top:6px;left:6px;display:flex;gap:4px}.dimensions button{width:36px;height:36px;color:white;background:#132232;border:1px solid #8aa5be;border-radius:4px}.dimensions [aria-pressed="true"]{background:#254f75;border-color:#92cbff}.controls [hidden]{display:none}
     .frameRects {position:absolute;inset:0;pointer-events:none;color:var(--ray-colour)}
-    .frameRects i {position:absolute;box-sizing:border-box;border:2px solid currentColor;opacity:.75;animation:shrinkToPanels 1s linear infinite;
+    .frameRects i {position:absolute;box-sizing:border-box;border:2px solid currentColor;opacity:var(--ray-glow-peak);animation:shrinkToPanels 2s linear infinite;
       box-shadow:0 0 5px currentColor,inset 0 0 3px currentColor}
     .frameRects i:nth-child(2){animation-delay:-.75s}
     .frameRects i:nth-child(3){animation-delay:-.5s}
     .frameRects i:nth-child(4){animation-delay:-.25s}
+    .frameRects i:nth-child(5){animation-delay:-1s}
+    .frameRects i:nth-child(6){animation-delay:-1.25s}
+    .frameRects i:nth-child(7){animation-delay:-1.5s}
+    .frameRects i:nth-child(8){animation-delay:-1.75s}
     @keyframes shrinkToPanels {from{inset:0}to{inset:var(--panel-inset)}}
     @media(prefers-reduced-motion:reduce){.frameRects{display:none}}
     main:is(:fullscreen,.expanded) .frameRects{display:none}
@@ -93,7 +97,7 @@
 </head>
 <body>
   <main aria-label="Simulation area">
-    <div class="frameRects" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="frameRects" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="stage"><svg class="frame" viewBox="0 -43 640 446" aria-label="Reflection at a plane mirror">
       <defs>
         <filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
@@ -124,7 +128,7 @@
     </g></svg>
     
     <div class="dimensions" role="group" aria-label="View dimension"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><button id="fullscreen" type="button" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="white" stroke-width="1.7"><defs><path id="cornerArrow" d="M10 10 L3 3 M3 8 V3 H8"/></defs><use href="#cornerArrow"/><use href="#cornerArrow" transform="rotate(90 12 12)"/><use href="#cornerArrow" transform="rotate(180 12 12)"/><use href="#cornerArrow" transform="rotate(270 12 12)"/></svg></button>
-    <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="355"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="80"></label><output id="colourValue"></output></div></details></div>
+    <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="0"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="100"></label><output id="colourValue"></output></div></details></div>
     <section class="controls" aria-label="Simulation controls">
       <output id="angle"></output>
       <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
@@ -222,6 +226,8 @@
     }));
     let rays = [];
     let frame;
+    const glowMean=.60, glowAmplitude=.38;
+    document.querySelector('main').style.setProperty('--ray-glow-peak',glowMean+glowAmplitude);
     function animate(time) {
       if (byId('secret').getAttribute('aria-pressed') === 'true') {
         const phase = motion.matches ? 0 : time * .005;
@@ -246,7 +252,7 @@
           arrow.setAttribute('transform', `translate(${x + dx * fraction} ${y + dy * fraction}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
         });
       });
-      const glow = motion.matches ? 0.65 : 0.60 - 0.38 * Math.cos(time * Math.PI / 2100);
+      const glow = motion.matches ? 0.65 : glowMean - glowAmplitude * Math.cos(time * Math.PI / 2100);
       document.querySelector('#halo').setAttribute('opacity', glow);
       if (!motion.matches) frame = requestAnimationFrame(animate);
     }
@@ -447,7 +453,7 @@
     }
     document.querySelectorAll('input').forEach(input => input.addEventListener('input',draw));
     byId('reset').addEventListener('click', () => {
-      viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=355; byId('sat').value=80; paint(); selected = null;
+      viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=0; byId('sat').value=100; paint(); selected = null;
       for (const input of document.querySelectorAll('.controls input')) input.value = input.defaultValue;
       draw();
     });
