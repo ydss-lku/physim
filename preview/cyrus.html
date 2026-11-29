@@ -90,7 +90,7 @@
       </defs>
       <g id="world"><g fill="currentColor" text-anchor="middle">
         <rect x="36" y="36" width="568" height="288" fill="none" stroke="#bac7d5" opacity=".32" stroke-dasharray="2 5"/>
-        <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
+        <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
         <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
         <g id="meter" fill="#a2b2c4" font-size="10" aria-label="Protractor, zero at the normal"></g>
         <path d="M320 56 V220" stroke="#abbaca" stroke-dasharray="7 5"/>
@@ -114,7 +114,7 @@
     <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="355"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="80"></label><output id="colourValue"></output></div></details></div>
     <section class="controls" aria-label="Simulation controls">
       <output id="angle"></output>
-      <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><p id="axisHelp"></p><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
+      <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
       <label><span id="depthLabel">Source Y</span> <output id="zRead"></output><input id="sy" type="range" min="62" max="298" value="280"></label>
       <label>Rotate source <output id="sourceAngle"></output><input id="rotation" type="range" min="-180" max="180" step="0.1" value="20"></label>
       <label>Rotate plane mirror <output id="tiltValue"></output><input id="tilt" type="range" min="-90" max="90" value="0"></label>
@@ -329,7 +329,6 @@
       byId('sourceLevel').textContent=level; byId('mirrorLevel').textContent=ceiling;
       byId('xRead').textContent=x; byId('zRead').textContent=y;
       byId('mirrorAxis').textContent=spatial?'Mirror depth (Z)':'Mirror Y';
-      byId('axisHelp').textContent=spatial?'X moves left/right, Y raises or lowers the source, and Z moves it front/back. In the 2D top view, X stays X and Z becomes Y.':'Top view: X runs left to right. Y runs top to bottom and corresponds to 3D depth (Z). Source height does not change this view.';
       byId('depthLabel').textContent=spatial?'Source depth (Z)':'Source Y';
       const palm=byId('gauntlet');
       const palmUp=elevation(1), localRotation=new DOMMatrix().rotate(-degrees);
@@ -398,7 +397,11 @@
       const segments=rays.map(([ax,ay,vx,vy])=>'M'+ax+' '+ay+' l'+vx+' '+vy);
       byId('floorTrace').setAttribute('d',spatial?segments.join(' '):'');
       let travelled=0;
-      const guides=[];
+      const foot=byId('sourceFoot');
+      foot.setAttribute('display',spatial?'inline':'none');
+      foot.setAttribute('cx',x);
+      foot.setAttribute('cy',y);
+      const guides=['M'+x+' '+y+' l'+offset.x+' '+offset.y];
       for(let i=0;i<rays.length;i++){
         const [ax,ay,vx,vy]=rays[i];
         const startLift=elevation(spatial?travelled*slope:0);
