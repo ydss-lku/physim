@@ -120,7 +120,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const phoneView=matchMedia("(max-width: 640px), (max-height: 520px) and (pointer: coarse)");
   function setupCanvas(canvas) {
     const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1,phoneView.matches?1.5:Infinity);
+    const dpr = Math.min(window.devicePixelRatio || 1,document.documentElement.classList.contains("economy-render")?1:phoneView.matches?1.5:2);
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
     if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -256,7 +256,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   });
   function drawCloseUp(ctx,w,h,vx,vy,maxSpeed,colors,flight){
     const x=w*.42,y=h/2,radius=Math.min(32,h*.095,w*.08);
-    if(!renderExhibit){
+    if(!renderExhibit || flight?.plate){
       ctx.clearRect(0,0,w,h);
       ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fillStyle=chartInk.muted;ctx.fill();
     }
@@ -501,7 +501,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     clearImpact();
     if(!renderExhibit)return;
     impactStart=performance.now();
+    let previousImpactTime=impactStart;
     function fade(now){
+      renderExhibit.observeFrame(now-previousImpactTime);previousImpactTime=now;
       if(now-impactStart>=renderExhibit.impactDurationMs){impactFrame=0;drawTrajectory();return;}
       drawTrajectory();impactFrame=requestAnimationFrame(fade);
     }
@@ -512,9 +514,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function paintCues(){
     const phase=(performance.now()-cueStart)*2*Math.PI/1500;
     const opacity=reducedMotion.matches?1:.85+.15*Math.cos(phase);
-    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!(phoneView.matches && impactFrame));
+    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame);
   }
   function syncCues(enabled){
+    if(renderExhibit?.useFlightPlate)enabled=false;
     if(enabled && !cueTimer){
       cueStart=performance.now();
       paintCues();
@@ -564,7 +567,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
     const frameTime=performance.now();
-    const insetDue=!phoneView.matches || (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=65;
+    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=65;
     const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
     if(inset)lastInsetPaint=frameTime;
     if(ballInset.hidden)lastInsetPaint=-Infinity;
@@ -633,11 +636,29 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     if(launched && state.t>0 && state.t<p.T){
       drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
     }
-    renderExhibit?.clearSpeedSilhouette(ctx,w,h);
+    if(!project.flightPlate)renderExhibit?.clearSpeedSilhouette(ctx,w,h);
     const x=toPxX(pos.x), y=toPxY(pos.y);
     // A common speed scale makes all three vectors comparable throughout the flight.
 
-    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
+    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius,plate:project.flightPlate});
+    if(project.flightPlate){
+      const pt=project(pos.x,pos.y),age=impactStart===null?-1:(performance.now()-impactStart)/1000;
+      ctx.save();
+      for(let r=10;r<=pos.x+1e-8;r+=10){
+        ctx.globalAlpha=Math.min(1,Math.max(0,(state.t-r/p.vx+Math.max(0,age))/.45));
+        ctx.strokeStyle='#98e2dd';ctx.beginPath();
+        for(let n=-10;n<=10;n++){const a=n*.025,q=project(r*Math.cos(a),0,r*Math.sin(a));if(n===-10)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);}
+        ctx.stroke();
+        const mark=project(r*.98,0,r*.22);ctx.fillStyle='#b4ece8';ctx.font='11px system-ui';ctx.fillText(r+' m',mark.x,mark.y);
+      }
+      ctx.globalAlpha=1;ctx.fillStyle='#bfced2';ctx.strokeStyle='#34464b';ctx.beginPath();ctx.arc(pt.x,pt.y,4,0,2*Math.PI);ctx.fill();ctx.stroke();
+      if(age>=0 && age<1.65){
+        const k=age/1.65;
+        for(let i=0;i<20;i++){const a=i*2.4,r=3+26*(1-(1-k)**3);ctx.globalAlpha=.48*(1-k);ctx.fillStyle=i%2?'#b4a997':'#776e63';ctx.beginPath();ctx.ellipse(pt.x+r*Math.cos(a),pt.y+.3*r*Math.sin(a)-2*Math.abs(Math.sin(age*6+i)),2+3*k,1.3+2*k,a*.12,0,2*Math.PI);ctx.fill();}
+        for(let i=0;i<11;i++){const u=Math.min(1,age/(.5+.05*(i%7)));ctx.globalAlpha=1-u;ctx.fillStyle='#645b53';ctx.fillRect(pt.x+20*u*Math.cos(i*2.4),pt.y-48*u*(1-u)+5*u*Math.sin(i*2.4),3,2);}
+      }
+      ctx.restore();return;
+    }
     if(renderExhibit)return;
     ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle=chartInk.field;ctx.fill();ctx.strokeStyle=chartInk.ink;ctx.lineWidth=2.5;ctx.stroke();
   }
@@ -953,7 +974,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const cur = posAtTime(curT, p);
 
     const now=performance.now();
-    if(!phoneView.matches || !state.playing || curT===0 || now-lastGraphPaint>=100){
+    if(!state.playing || curT===0 || now-lastGraphPaint>=(phoneView.matches?100:65)){
       updateFlightPanels(p,curT,cur.vy);
       drawSpeedChart(p,curT);
       lastGraphPaint=now;
@@ -996,6 +1017,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
     const rawDt = (ts - lastTimestamp) / 1000;
     lastTimestamp = ts;
+    renderExhibit?.observeFrame(rawDt*1000);
     // 限制單幀最大時間增量為 0.05s，防止分頁切換或瞬時延遲造成快轉至中途
     const dt = Math.min(0.05, Math.max(0, rawDt)) * state.speedFactor;
 
