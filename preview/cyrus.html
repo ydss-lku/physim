@@ -94,10 +94,22 @@
     }
     @media(prefers-reduced-motion:reduce){.frameRects{display:none}}
     main:is(:fullscreen,.expanded) .frameRects{display:none}
+    .topic-menu{position:absolute;z-index:3;right:6px;top:2px;color:#edf4fc;font:15px system-ui}
+    .topic-menu summary{display:grid;place-items:center;width:34px;height:32px;cursor:pointer;border-radius:4px;background:#16212e;list-style:none}
+    .topic-menu summary::-webkit-details-marker{display:none}
+    .topic-menu nav{position:absolute;right:0;display:grid;background:#16212e;border:1px solid #718397;padding:4px}
+    .topic-menu button{padding:8px 14px;text-align:left;color:inherit;border:0;background:transparent;cursor:pointer}
+    .topic-menu button[aria-pressed="true"]{background:#294961}
+    main[data-topic="refraction"]>.stage,main[data-topic="refraction"]>.controls{display:none}
+    .refraction-view{grid-column:1/-1;width:100%;height:100%;min-height:0;border:0}
+    @media(max-width:600px) and (orientation:portrait){main:has(.topic-menu){padding-top:38px}main[data-topic="refraction"]{height:95dvh;grid-template-rows:1fr}}
+    main:is(:fullscreen,.expanded)>.topic-menu{display:none}
     </style>
 </head>
 <body>
   <main aria-label="Simulation area">
+    <details class="topic-menu"><summary aria-label="Choose simulation" title="Choose simulation"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="4" cy="5" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="4" cy="19" r="1.6"/><path d="M8 4h13v2H8z M8 11h13v2H8z M8 18h13v2H8z"/></svg></summary><nav aria-label="Simulations"><button type="button" data-topic="reflection" aria-pressed="true">Reflection</button><button type="button" data-topic="refraction" aria-pressed="false">Refraction</button></nav></details>
+    <iframe hidden class="refraction-view" title="Refraction" allowfullscreen></iframe>
     <div class="frameRects" aria-hidden="true"><i></i></div>
     <div class="stage"><svg class="frame" viewBox="0 -43 640 446" aria-label="Reflection at a plane mirror">
       <defs>
@@ -147,6 +159,17 @@
   </main>
   <script>
     const slider = document.querySelector('#rotation');
+    const menu=document.querySelector('.topic-menu');
+    const refractionView=document.querySelector('.refraction-view');
+    menu.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
+      const topic=button.dataset.topic;
+      if(topic==='refraction'&&!refractionView.hasAttribute('src'))refractionView.src='../snells-law.html';
+      refractionView.hidden=topic!=='refraction';
+      menu.closest('main').dataset.topic=topic;
+      menu.querySelectorAll('button').forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
+      menu.open=false;
+      menu.querySelector('summary').focus();
+    }));
     const simulation = document.querySelector('main');
     const lessons = [
       ['Move the source','Drag the light source with one finger. Watch where the beam hits the mirror as you move it sideways.'],
