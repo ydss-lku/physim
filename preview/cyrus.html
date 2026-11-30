@@ -150,7 +150,7 @@
         <rect id="lowerFill" x="-1000" y="140" width="2400" height="1140"/>
         <path d="M-1000 140 H1400" stroke="#b9d4de"/><path id="refNormal" d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
         <g fill="#e6eff8" font-size="14"><text id="upperName" x="12" y="24"/><text id="lowerName" x="12" y="166"/></g>
-        <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" style="filter:blur(3px)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
+        <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" style="filter:blur(5px)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
         <g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use href="#lampBody"/></g>
       </svg>
     </div>
@@ -158,10 +158,10 @@
     <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="0"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="100"></label><output id="colourValue"></output></div></details></div>
     <section class="controls" aria-label="Simulation controls">
             <section class="refraction-label" aria-label="Refraction controls">
-        <strong>Refraction</strong>
+        <strong>Refraction</strong><p>Drag to move. Hold the lamp, then drag around it to rotate.</p>
         <label>Medium 1 (top)<select id="upperMedium"></select></label><label hidden id="upperCustomLabel">Custom refractive index <input type="range" id="upperIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="upperValue"></output></label>
         <label>Medium 2 (bottom)<select id="lowerMedium"></select></label><label hidden id="lowerCustomLabel">Custom refractive index <input type="range" id="lowerIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="lowerValue"></output></label>
-        <label>Angle of incidence <input id="entryAngle" type="range" min="-85" max="85" value="40"></label>
+        <label>Source rotation <input id="entryAngle" type="range" min="-180" max="180" step="0.1" value="140"></label>
         <output id="refReading"></output>
       </section>
       <output id="angle"></output>
@@ -206,15 +206,15 @@
       const down=lampY<140?1:-1;
       const incident=down===1?top:bottom, transmitted=down===1?bottom:top;
       const deg=Number(incidence.value), theta=deg*Math.PI/180;
-      const dx=Math.sin(theta),dy=down*Math.cos(theta);
+      const dx=Math.sin(theta),dy=-Math.cos(theta);
       const toInterface=(140-lampY)/dy;
       const toEdge=edge(lampX,lampY,dx,dy,400,280);
-      const hit=toInterface<=toEdge;
-      const length=Math.min(toInterface,toEdge);
+      const hit=dy*down>1e-10 && toInterface>=0 && toInterface<=toEdge;
+      const length=hit?toInterface:toEdge;
       const hx=lampX+dx*length,hy=lampY+dy*length;
       const sine=incident[1]/transmitted[1]*dx;
       const internal=Math.abs(sine)>1+1e-12;
-      const exit=internal?theta:Math.asin(Math.max(-1,Math.min(1,sine)));
+      const exit=internal?Math.asin(dx):Math.asin(Math.max(-1,Math.min(1,sine)));
       const rx=Math.sin(exit),ry=(internal?-down:down)*Math.cos(exit);
       const reach=hit?edge(hx,hy,rx,ry,400,280):0;
       refRays=[[lampX,lampY,hx-lampX,hy-lampY],[hx,hy,reach*rx,reach*ry]];
@@ -226,28 +226,57 @@
       byId('upperFill').setAttribute('fill',top[2]);byId('lowerFill').setAttribute('fill',bottom[2]);
       byId('upperName').textContent='1 · '+top[0];byId('lowerName').textContent='2 · '+bottom[0];
       byId('refLamp').setAttribute('transform','translate('+lampX+' '+lampY+') rotate('+Math.atan2(dx,-dy)*180/Math.PI+')');
-      byId('refReading').textContent=hit?'Incidence '+Math.abs(deg)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°'):'Ray leaves the viewing area before reaching the boundary';
+      refDial.setAttribute('transform','translate('+lampX+' '+lampY+')');
+      refDial.querySelector('.refArm').setAttribute('transform','rotate('+(deg-90)+')');
+      refDial.querySelector('text').textContent=deg.toFixed(1)+'°';
+      byId('refReading').textContent=hit?'Incidence '+(Math.asin(Math.abs(dx))*180/Math.PI).toFixed(1)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°'):'Ray leaves the viewing area before reaching the boundary';
       if(motion.matches && document.querySelector('main').dataset.topic==='refraction') animate(0);
     }
     const refLamp=document.querySelector('#refLamp');
     function lampPoint(e){
       return new DOMPoint(e.clientX,e.clientY).matrixTransform(refLamp.ownerSVGElement.getScreenCTM().inverse());
     }
-    let grabOffset;
-    refLamp.onpointerdown=e=>{
-      if(!e.isPrimary)return;
-      const point=lampPoint(e);
-      grabOffset=[point.x-refRays[0][0],point.y-refRays[0][1]];
-      refLamp.setPointerCapture(e.pointerId);
+    const refDial=document.querySelector('#dial').cloneNode(true);
+    refDial.removeAttribute('id');
+    refDial.querySelector('#arm').classList.add('refArm');
+    refDial.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    refLamp.after(refDial);
+    const refStage=refLamp.ownerSVGElement;
+    let refDrag,refHold;
+    function endRefDrag(){
+      clearTimeout(refHold);
+      refDrag=null;
+    }
+    refStage.onpointerdown=e=>{
+      if(!e.isPrimary || refDrag)return;
+      const rotating=refDial.contains(e.target);
+      if(!rotating) refDial.setAttribute('display','none');
+      if(!rotating && !refLamp.contains(e.target))return;
+      e.preventDefault();
+      refDrag={id:e.pointerId,start:lampPoint(e),x:lampX,y:lampY,rotating,moved:false};
+      refStage.setPointerCapture(e.pointerId);
+      if(!rotating)refHold=setTimeout(()=>{
+        refDrag.rotating=true;
+        refDial.setAttribute('display','inline');
+      },380);
     };
-    refLamp.onpointermove=e=>{
-      if(!grabOffset || !refLamp.hasPointerCapture(e.pointerId))return;
-      const point=lampPoint(e);
-      lampX=Math.max(24,Math.min(376,point.x-grabOffset[0]));
-      lampY=Math.max(24,Math.min(256,point.y-grabOffset[1]));
+    refStage.onpointermove=e=>{
+      if(refDrag?.id!==e.pointerId)return;
+      const p=lampPoint(e);
+      if(refDrag.rotating){
+        if(Math.hypot(p.x-lampX,p.y-lampY)<12)return;
+        incidence.value=Math.atan2(p.x-lampX,lampY-p.y)*180/Math.PI;
+      }else{
+        const dx=p.x-refDrag.start.x,dy=p.y-refDrag.start.y;
+        if(!refDrag.moved && Math.hypot(dx,dy)<4)return;
+        clearTimeout(refHold);
+        refDrag.moved=true;
+        lampX=Math.max(24,Math.min(376,refDrag.x+dx));
+        lampY=Math.max(24,Math.min(256,refDrag.y+dy));
+      }
       drawRefraction();
     };
-    refLamp.onlostpointercapture=()=>{grabOffset=null};
+    refStage.onpointerup=refStage.onpointercancel=refStage.onlostpointercapture=endRefDrag;
     incidence.addEventListener('input',drawRefraction);
     const menu=document.querySelector('.topic-menu');
 
