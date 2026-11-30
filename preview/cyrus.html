@@ -100,6 +100,7 @@
     .topic-menu nav{position:absolute;right:0;display:grid;background:#16212e;border:1px solid #718397;padding:4px}
     .topic-menu button{padding:8px 14px;text-align:left;color:inherit;border:0;background:transparent;cursor:pointer}
     .topic-menu button[aria-pressed="true"]{background:#294961}
+    main[data-topic="refraction"] .frameRects,
     main[data-topic="refraction"] .stage > :is(svg,.dimensions),
     main[data-topic="refraction"] .controls > :not(.refraction-label){display:none}
     main:not([data-topic="refraction"]) .refraction-canvas,
@@ -110,15 +111,15 @@
     </style>
 </head>
 <body>
-  <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><g id="lampBody"><rect x="-10" y="-3" width="20" height="27" rx="4" fill="#b8c6d6"/><path d="M-9 -3 H9" stroke="#fff0b8" stroke-width="4"/></g></defs></svg>
+  <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
+          <feGaussianBlur stdDeviation="5"/>
+        </filter><g id="lampBody"><rect x="-10" y="-3" width="20" height="27" rx="4" fill="#b8c6d6"/><path d="M-9 -3 H9" stroke="#fff0b8" stroke-width="4"/></g></defs></svg>
     <details class="topic-menu"><summary aria-label="Choose simulation" title="Choose simulation"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="4" cy="5" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="4" cy="19" r="1.6"/><path d="M8 4h13v2H8z M8 11h13v2H8z M8 18h13v2H8z"/></svg></summary><nav aria-label="Simulations"><button type="button" data-topic="reflection" aria-pressed="true">Reflection</button><button type="button" data-topic="refraction" aria-pressed="false">Refraction</button></nav></details>
 
     <div class="frameRects" aria-hidden="true"><i></i></div>
     <div class="stage"><svg class="frame" viewBox="0 -43 640 446" aria-label="Reflection at a plane mirror">
       <defs>
-        <filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
-          <feGaussianBlur stdDeviation="5"/>
-        </filter>
+        
       </defs>
       <g id="world"><g fill="currentColor" text-anchor="middle">
         <rect x="36" y="36" width="568" height="288" fill="none" stroke="#bac7d5" opacity=".32" stroke-dasharray="2 5"/>
@@ -150,7 +151,7 @@
         <rect id="lowerFill" x="-1000" y="140" width="2400" height="1140"/>
         <path d="M-1000 140 H1400" stroke="#b9d4de"/><path id="refNormal" d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
         <g fill="#e6eff8" font-size="14"><text id="upperName" x="12" y="24"/><text id="lowerName" x="12" y="166"/></g>
-        <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" style="filter:blur(5px)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
+        <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
         <g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use href="#lampBody"/></g>
       </svg>
     </div>
