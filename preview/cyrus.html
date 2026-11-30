@@ -150,8 +150,8 @@
         <rect id="lowerFill" x="-1000" y="140" width="2400" height="1140"/>
         <path d="M-1000 140 H1400" stroke="#b9d4de"/><path d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
         <g fill="#e6eff8" font-size="14"><text id="upperName" x="12" y="24"/><text id="lowerName" x="12" y="166"/></g>
-        <g fill="none" stroke="var(--ray-colour)" stroke-width="3"><path id="entryRay"/><path id="exitRay"/></g>
-        <use id="refLamp" href="#lampBody"/>
+        <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" style="filter:blur(3px)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
+        <g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use href="#lampBody"/></g>
       </svg>
     </div>
     <button id="fullscreen" type="button" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="white" stroke-width="1.7"><defs><path id="cornerArrow" d="M10 10 L3 3 M3 8 V3 H8"/></defs><use href="#cornerArrow"/><use href="#cornerArrow" transform="rotate(90 12 12)"/><use href="#cornerArrow" transform="rotate(180 12 12)"/><use href="#cornerArrow" transform="rotate(270 12 12)"/></svg></button>
@@ -161,7 +161,7 @@
         <strong>Refraction</strong>
         <label>Medium 1 (top)<select id="upperMedium"></select></label>
         <label>Medium 2 (bottom)<select id="lowerMedium"></select></label>
-        <label>Angle of incidence <input id="entryAngle" type="range" min="0" max="85" value="40"></label>
+        <label>Angle of incidence <input id="entryAngle" type="range" min="-85" max="85" value="40"></label>
         <output id="refReading"></output>
       </section>
       <output id="angle"></output>
@@ -190,24 +190,49 @@
       materials.forEach(([name,index],i)=>select.add(new Option(name+' (n ≈ '+index.toFixed(2)+')',i)));
       select.addEventListener('change',drawRefraction);
     }
+    let sourceDistance=103, refRays=[];
     lower.value='1';
     function drawRefraction(){
       const first=materials[upper.value],second=materials[lower.value];
       const deg=+incidence.value,theta=deg*Math.PI/180;
-      const sx=200-103*Math.sin(theta),sy=140-103*Math.cos(theta);
+      const sx=200-sourceDistance*Math.sin(theta),sy=140-sourceDistance*Math.cos(theta);
       const sine=first[1]*Math.sin(theta)/second[1];
-      const internal=sine>1,exit=internal?theta:Math.asin(sine);
+      const internal=Math.abs(sine)>1,exit=internal?theta:Math.asin(sine);
       document.querySelector('#upperFill').setAttribute('fill',first[2]);
       document.querySelector('#lowerFill').setAttribute('fill',second[2]);
       document.querySelector('#upperName').textContent='1 · '+first[0];
       document.querySelector('#lowerName').textContent='2 · '+second[0];
       document.querySelector('#entryRay').setAttribute('d','M'+sx+' '+sy+' L200 140');
-      document.querySelector('#exitRay').setAttribute('d','M200 140 l'+(1200*Math.sin(exit))+' '+((internal?-1:1)*1200*Math.cos(exit)));
+      const dx=Math.sin(exit),dy=(internal?-1:1)*Math.cos(exit);
+      const extent=Math.min(200/Math.abs(dx),140/Math.abs(dy));
+      refRays=[[sx,sy,200-sx,140-sy],[200,140,extent*dx,extent*dy]];
+      document.querySelector('#exitRay').setAttribute('d','M200 140 l'+extent*dx+' '+extent*dy);
       document.querySelector('#refLamp').setAttribute('transform','translate('+sx+' '+sy+') rotate('+(180-deg)+')');
-      document.querySelector('#refReading').textContent='Incidence '+deg+'° · '+(internal?'Total internal reflection':'Refraction '+(exit*180/Math.PI).toFixed(1)+'°');
+      if(motion.matches && document.querySelector('main').dataset.topic==='refraction') animate(0);
+      document.querySelector('#refReading').textContent='Incidence '+Math.abs(deg)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°');
     }
-    incidence.addEventListener('input',drawRefraction);
-    drawRefraction();
+    const refLamp=document.querySelector('#refLamp');
+    function lampPoint(e){
+      return new DOMPoint(e.clientX,e.clientY).matrixTransform(refLamp.ownerSVGElement.getScreenCTM().inverse());
+    }
+    let grabOffset;
+    refLamp.onpointerdown=e=>{
+      if(!e.isPrimary)return;
+      const point=lampPoint(e);
+      grabOffset=[point.x-refRays[0][0],point.y-refRays[0][1]];
+      refLamp.setPointerCapture(e.pointerId);
+    };
+    refLamp.onpointermove=e=>{
+      if(!grabOffset || !refLamp.hasPointerCapture(e.pointerId))return;
+      const point=lampPoint(e);
+      const x=Math.max(24,Math.min(376,point.x-grabOffset[0]));
+      const y=Math.max(25,Math.min(135,point.y-grabOffset[1]));
+      incidence.value=Math.atan2(200-x,140-y)*180/Math.PI;
+      sourceDistance=Math.hypot(200-x,140-y);
+      drawRefraction();
+    };
+    refLamp.onlostpointercapture=()=>{grabOffset=null};
+    incidence.addEventListener('input',()=>{sourceDistance=Math.min(sourceDistance,112);drawRefraction()});
     const menu=document.querySelector('.topic-menu');
 
     menu.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
@@ -216,6 +241,7 @@
 
       menu.closest('main').dataset.topic=topic;
       menu.querySelectorAll('button').forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
+      draw();
       menu.open=false;
       menu.querySelector('summary').focus();
     }));
@@ -291,12 +317,13 @@
       }
     }
     const layer = document.querySelector('#arrows');
-    const arrows = Array.from({length: 2}, () => Array.from({length: 3}, () => {
+    const makeArrows = layer => Array.from({length: 2}, () => Array.from({length: 3}, () => {
       const arrow = document.createElementNS(layer.namespaceURI, 'path');
       arrow.setAttribute('d', 'M6 0 L-5 -4 L-3 0 L-5 4 Z');
       layer.append(arrow);
       return arrow;
     }));
+    const arrows=makeArrows(layer), refArrows=makeArrows(document.querySelector('#refArrows'));
     let rays = [];
     let frame;
     const glowMean=.60, glowAmplitude=.38;
@@ -317,8 +344,9 @@
         }
         byId('filament').setAttribute('d',strands.join(' '));
       }
-      rays.forEach(([x, y, dx, dy], rayIndex) => {
-        arrows[rayIndex].forEach((arrow, index) => {
+      const showRefraction=document.querySelector('main').dataset.topic==='refraction';
+      (showRefraction?refRays:rays).forEach(([x, y, dx, dy], rayIndex) => {
+        (showRefraction?refArrows:arrows)[rayIndex].forEach((arrow, index) => {
           const age = ((motion.matches ? 500 : time) + index * 1000) % 3000;
           const fraction = age / 3000;
           arrow.setAttribute('opacity', Math.min(1, age / 100, (3000 - age) / 100));
@@ -326,10 +354,11 @@
         });
       });
       const glow = motion.matches ? 0.65 : glowMean - glowAmplitude * Math.cos(time * Math.PI / 2100);
-      document.querySelector('#halo').setAttribute('opacity', glow);
+      document.querySelector(showRefraction?'#refHalo':'#halo').setAttribute('opacity', glow);
       if (!motion.matches) frame = requestAnimationFrame(animate);
     }
     const byId = id => document.getElementById(id);
+    drawRefraction();
     function edge(x, y, dx, dy) {
       const horizontal = dx > 0 ? (640-x)/dx : dx < 0 ? -x/dx : Infinity;
       const vertical = dy > 0 ? (360-y)/dy : dy < 0 ? -y/dy : Infinity;
