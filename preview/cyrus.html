@@ -82,7 +82,11 @@
     .dimensions{position:absolute;top:6px;left:6px;display:flex;gap:4px}.dimensions button{width:36px;height:36px;color:white;background:#132232;border:1px solid #8aa5be;border-radius:4px}.dimensions [aria-pressed="true"]{background:#254f75;border-color:#92cbff}.controls [hidden]{display:none}
     .frameRects {position:absolute;inset:0;pointer-events:none;color:var(--ray-colour);mix-blend-mode:screen}
     .frameRects i {position:absolute;box-sizing:border-box;border:4px solid currentColor;border-radius:0;animation:shrinkToPanels 4s linear infinite;
-      box-shadow:0 0 5px currentColor,inset 0 0 3px currentColor}
+      border-color:color-mix(in srgb,currentColor 35%,white);
+      --near-glow:color-mix(in srgb,currentColor 65%,transparent);
+      --soft-glow:color-mix(in srgb,currentColor 26%,transparent);
+      box-shadow:0 0 5px 1px var(--near-glow),0 0 17px 4px var(--soft-glow),
+                 inset 0 0 5px 1px var(--near-glow),inset 0 0 17px 4px var(--soft-glow)}
     @keyframes shrinkToPanels {
       0% {inset:0;opacity:0}
       8%,36% {opacity:var(--ray-glow-peak)}
