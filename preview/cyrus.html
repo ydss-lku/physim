@@ -148,7 +148,7 @@
         
         <rect id="upperFill" x="-1000" y="-1000" width="2400" height="1140"/>
         <rect id="lowerFill" x="-1000" y="140" width="2400" height="1140"/>
-        <path d="M-1000 140 H1400" stroke="#b9d4de"/><path d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
+        <path d="M-1000 140 H1400" stroke="#b9d4de"/><path id="refNormal" d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
         <g fill="#e6eff8" font-size="14"><text id="upperName" x="12" y="24"/><text id="lowerName" x="12" y="166"/></g>
         <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" style="filter:blur(3px)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
         <g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use href="#lampBody"/></g>
@@ -159,8 +159,8 @@
     <section class="controls" aria-label="Simulation controls">
             <section class="refraction-label" aria-label="Refraction controls">
         <strong>Refraction</strong>
-        <label>Medium 1 (top)<select id="upperMedium"></select></label>
-        <label>Medium 2 (bottom)<select id="lowerMedium"></select></label>
+        <label>Medium 1 (top)<select id="upperMedium"></select></label><label hidden id="upperCustomLabel">Custom refractive index <input type="range" id="upperIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="upperValue"></output></label>
+        <label>Medium 2 (bottom)<select id="lowerMedium"></select></label><label hidden id="lowerCustomLabel">Custom refractive index <input type="range" id="lowerIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="lowerValue"></output></label>
         <label>Angle of incidence <input id="entryAngle" type="range" min="-85" max="85" value="40"></label>
         <output id="refReading"></output>
       </section>
@@ -188,28 +188,46 @@
     const incidence=document.querySelector('#entryAngle');
     for(const select of [upper,lower]){
       materials.forEach(([name,index],i)=>select.add(new Option(name+' (n ≈ '+index.toFixed(2)+')',i)));
+      select.add(new Option('Custom','custom'));
       select.addEventListener('change',drawRefraction);
     }
-    let sourceDistance=103, refRays=[];
+    let lampX=200-103*Math.sin(40*Math.PI/180), lampY=140-103*Math.cos(40*Math.PI/180), refRays=[];
+    function selectedMaterial(select,side){
+      const custom=select.value==='custom', control=document.getElementById(side+'Index');
+      document.getElementById(side+'CustomLabel').style.display=custom?'':'none';
+      document.getElementById(side+'CustomLabel').hidden=!custom;
+      document.getElementById(side+'Value').textContent=Number(control.value).toFixed(2);
+      return custom?['Custom',Number(control.value),'#29364a']:materials[select.value];
+    }
+    for(const side of ['upper','lower']) document.getElementById(side+'Index').addEventListener('input',drawRefraction);
     lower.value='1';
     function drawRefraction(){
-      const first=materials[upper.value],second=materials[lower.value];
-      const deg=+incidence.value,theta=deg*Math.PI/180;
-      const sx=200-sourceDistance*Math.sin(theta),sy=140-sourceDistance*Math.cos(theta);
-      const sine=first[1]*Math.sin(theta)/second[1];
-      const internal=Math.abs(sine)>1,exit=internal?theta:Math.asin(sine);
-      document.querySelector('#upperFill').setAttribute('fill',first[2]);
-      document.querySelector('#lowerFill').setAttribute('fill',second[2]);
-      document.querySelector('#upperName').textContent='1 · '+first[0];
-      document.querySelector('#lowerName').textContent='2 · '+second[0];
-      document.querySelector('#entryRay').setAttribute('d','M'+sx+' '+sy+' L200 140');
-      const dx=Math.sin(exit),dy=(internal?-1:1)*Math.cos(exit);
-      const extent=Math.min(200/Math.abs(dx),140/Math.abs(dy));
-      refRays=[[sx,sy,200-sx,140-sy],[200,140,extent*dx,extent*dy]];
-      document.querySelector('#exitRay').setAttribute('d','M200 140 l'+extent*dx+' '+extent*dy);
-      document.querySelector('#refLamp').setAttribute('transform','translate('+sx+' '+sy+') rotate('+(180-deg)+')');
+      const top=selectedMaterial(upper,'upper'),bottom=selectedMaterial(lower,'lower');
+      const down=lampY<140?1:-1;
+      const incident=down===1?top:bottom, transmitted=down===1?bottom:top;
+      const deg=Number(incidence.value), theta=deg*Math.PI/180;
+      const dx=Math.sin(theta),dy=down*Math.cos(theta);
+      const toInterface=(140-lampY)/dy;
+      const toEdge=edge(lampX,lampY,dx,dy,400,280);
+      const hit=toInterface<=toEdge;
+      const length=Math.min(toInterface,toEdge);
+      const hx=lampX+dx*length,hy=lampY+dy*length;
+      const sine=incident[1]/transmitted[1]*dx;
+      const internal=Math.abs(sine)>1+1e-12;
+      const exit=internal?theta:Math.asin(Math.max(-1,Math.min(1,sine)));
+      const rx=Math.sin(exit),ry=(internal?-down:down)*Math.cos(exit);
+      const reach=hit?edge(hx,hy,rx,ry,400,280):0;
+      refRays=[[lampX,lampY,hx-lampX,hy-lampY],[hx,hy,reach*rx,reach*ry]];
+      for(const [i,id] of ['entryRay','exitRay'].entries()){
+        const [x,y,vx,vy]=refRays[i];
+        byId(id).setAttribute('d','M'+x+' '+y+' l'+vx+' '+vy);
+      }
+      byId('refNormal').setAttribute('d',hit?'M'+hx+' 25 V255':'');
+      byId('upperFill').setAttribute('fill',top[2]);byId('lowerFill').setAttribute('fill',bottom[2]);
+      byId('upperName').textContent='1 · '+top[0];byId('lowerName').textContent='2 · '+bottom[0];
+      byId('refLamp').setAttribute('transform','translate('+lampX+' '+lampY+') rotate('+Math.atan2(dx,-dy)*180/Math.PI+')');
+      byId('refReading').textContent=hit?'Incidence '+Math.abs(deg)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°'):'Ray leaves the viewing area before reaching the boundary';
       if(motion.matches && document.querySelector('main').dataset.topic==='refraction') animate(0);
-      document.querySelector('#refReading').textContent='Incidence '+Math.abs(deg)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°');
     }
     const refLamp=document.querySelector('#refLamp');
     function lampPoint(e){
@@ -225,14 +243,12 @@
     refLamp.onpointermove=e=>{
       if(!grabOffset || !refLamp.hasPointerCapture(e.pointerId))return;
       const point=lampPoint(e);
-      const x=Math.max(24,Math.min(376,point.x-grabOffset[0]));
-      const y=Math.max(25,Math.min(135,point.y-grabOffset[1]));
-      incidence.value=Math.atan2(200-x,140-y)*180/Math.PI;
-      sourceDistance=Math.hypot(200-x,140-y);
+      lampX=Math.max(24,Math.min(376,point.x-grabOffset[0]));
+      lampY=Math.max(24,Math.min(256,point.y-grabOffset[1]));
       drawRefraction();
     };
     refLamp.onlostpointercapture=()=>{grabOffset=null};
-    incidence.addEventListener('input',()=>{sourceDistance=Math.min(sourceDistance,112);drawRefraction()});
+    incidence.addEventListener('input',drawRefraction);
     const menu=document.querySelector('.topic-menu');
 
     menu.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
@@ -349,7 +365,7 @@
         (showRefraction?refArrows:arrows)[rayIndex].forEach((arrow, index) => {
           const age = ((motion.matches ? 500 : time) + index * 1000) % 3000;
           const fraction = age / 3000;
-          arrow.setAttribute('opacity', Math.min(1, age / 100, (3000 - age) / 100));
+          arrow.setAttribute('opacity', Math.hypot(dx,dy)<0.001?0:Math.min(1, age / 100, (3000 - age) / 100));
           arrow.setAttribute('transform', `translate(${x + dx * fraction} ${y + dy * fraction}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
         });
       });
@@ -359,9 +375,9 @@
     }
     const byId = id => document.getElementById(id);
     drawRefraction();
-    function edge(x, y, dx, dy) {
-      const horizontal = dx > 0 ? (640-x)/dx : dx < 0 ? -x/dx : Infinity;
-      const vertical = dy > 0 ? (360-y)/dy : dy < 0 ? -y/dy : Infinity;
+    function edge(x, y, dx, dy, width=640, height=360) {
+      const horizontal = dx > 0 ? (width-x)/dx : dx < 0 ? -x/dx : Infinity;
+      const vertical = dy > 0 ? (height-y)/dy : dy < 0 ? -y/dy : Infinity;
       return Math.min(horizontal, vertical);
     }
     let spatial=false;
@@ -553,10 +569,10 @@
       cancelAnimationFrame(frame);
       animate(performance.now());
     }
-    document.querySelectorAll('input:not(#entryAngle)').forEach(input => input.addEventListener('input',draw));
+    document.querySelectorAll('input:not(.refraction-label input)').forEach(input => input.addEventListener('input',draw));
     byId('reset').addEventListener('click', () => {
       viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=0; byId('sat').value=100; paint(); selected = null;
-      for (const input of document.querySelectorAll('.controls input:not(#entryAngle)')) input.value = input.defaultValue;
+      for (const input of document.querySelectorAll('.controls input:not(.refraction-label input)')) input.value = input.defaultValue;
       draw();
     });
     const lamp = byId('lamp');
