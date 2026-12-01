@@ -102,13 +102,13 @@
     .topic-menu button{padding:8px 14px;text-align:left;color:inherit;border:0;background:transparent;cursor:pointer}
     .topic-menu button[aria-pressed="true"]{background:#294961}
     main[data-topic="refraction"] .stage > :is(svg,.dimensions),
-    main[data-topic="refraction"] .controls > :not(.refraction-label){display:none}
+    main[data-topic="refraction"] .controls > :not(.refraction-label):not(#openTutorial){display:none}
     main:not([data-topic="refraction"]) .refraction-canvas,
     main:not([data-topic="refraction"]) .refraction-label{display:none}
     .refraction-label{margin:0;font:inherit}.refraction-label label{margin:10px 0}.refraction-canvas svg{display:block;width:100%;height:100%}
     @media(max-width:600px) and (orientation:portrait){main:has(.topic-menu){padding-top:38px}}
     main:is(:fullscreen,.expanded)>.topic-menu{display:none}
-    </style>
+    .tutorialRay{stroke-dasharray:1;animation:traceRefraction 3s linear infinite}@keyframes traceRefraction{0%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.tutorialRay{animation:none}}</style>
 </head>
 <body>
   <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
@@ -125,7 +125,7 @@
         <rect x="36" y="36" width="568" height="288" fill="none" stroke="#bac7d5" opacity=".32" stroke-dasharray="2 5"/>
         <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><defs><clipPath id="mirrorWindow"><use href="#mirrorFace"/></clipPath></defs>
         <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".86">
-          <path id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
+          <path id="imageHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"/><g id="imageArrows" fill="var(--ray-colour)"></g><path id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
           <g id="imageSource"><g id="imageHousing"></g><g id="imageGlove"></g></g>
         </g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
         <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
@@ -156,7 +156,10 @@
         <path d="M-1000 140 H1400" stroke="#b9d4de"/><path id="refNormal" d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
         <g fill="#e6eff8" font-size="14"><text id="upperName" x="12" y="24"/><text id="lowerName" x="12" y="166"/></g>
         <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
-        <g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use href="#lampBody"/></g>
+        <path id="atomicBeam" fill="none" stroke="var(--ray-colour)" stroke-width="1.2" pointer-events="none"/><g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use id="refHousing" href="#lampBody"/><g id="godzilla" display="none" transform="rotate(-90)" stroke="#abc6c8" stroke-width="1" stroke-linejoin="round">
+          <path fill="#34494c" d="M0 -2 L-3 -5 -8 -6 -12 -4 -16 -7 -16 -10 -19 -8 -21 -15 -24 -10 -29 -17 -30 -11 -34 -13 -34 -8 -39 -9 -40 -5 Q-47 -1 -56 -5 Q-48 3 -36 3 L-30 5 -34 11 -27 11 -22 6 -17 7 -16 12 -9 12 -13 8 -13 3 -10 2 -6 4 -3 2 -8 1 -9 -1 -5 0 0 1 -2 -1 Z"/>
+          <path d="M-19 -5 l-3 4 4 2 3 -1 M-31 -6 l-3 4 M-26 -6 l-3 4 M-13 -3 l3 -1" fill="none"/><circle cx="-7" cy="-3" r="1" fill="#eaffff"/><path d="M-5 0 L0 0" stroke="var(--ray-colour)" stroke-width="2"/>
+        </g></g>
       </svg>
     </div>
     <button id="fullscreen" type="button" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="white" stroke-width="1.7"><defs><path id="cornerArrow" d="M10 10 L3 3 M3 8 V3 H8"/></defs><use href="#cornerArrow"/><use href="#cornerArrow" transform="rotate(90 12 12)"/><use href="#cornerArrow" transform="rotate(180 12 12)"/><use href="#cornerArrow" transform="rotate(270 12 12)"/></svg></button>
@@ -167,7 +170,7 @@
         <label>Medium 1 (top)<select id="upperMedium"></select></label><label hidden id="upperCustomLabel">Custom refractive index <input type="range" id="upperIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="upperValue"></output></label>
         <label>Medium 2 (bottom)<select id="lowerMedium"></select></label><label hidden id="lowerCustomLabel">Custom refractive index <input type="range" id="lowerIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="lowerValue"></output></label>
         <label>Source rotation <input id="entryAngle" type="range" min="-180" max="180" step="0.1" value="140"></label>
-        <output id="refReading"></output>
+        <output id="refReading"></output><details><summary>Fine adjustments</summary><button type="button" id="atomicSwitch" aria-label="Switch Godzilla light source" aria-pressed="false">???</button></details>
       </section>
       <output id="angle"></output>
       <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
@@ -237,6 +240,14 @@
       byId('refReading').textContent=hit?'Incidence '+(Math.asin(Math.abs(dx))*180/Math.PI).toFixed(1)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°'):'Ray leaves the viewing area before reaching the boundary';
       if(motion.matches && document.querySelector('main').dataset.topic==='refraction') animate(0);
     }
+    document.querySelector('#atomicSwitch').onclick=e=>{
+      const active=e.currentTarget.getAttribute('aria-pressed')!=='true';
+      e.currentTarget.setAttribute('aria-pressed',String(active));
+      document.querySelector('#godzilla').setAttribute('display',active?'inline':'none');
+      document.querySelector('#refHousing').setAttribute('display',active?'none':'inline');
+      if(!active)document.querySelector('#atomicBeam').setAttribute('d','');
+      drawRefraction();
+    };
     const refLamp=document.querySelector('#refLamp');
     function lampPoint(e){
       return new DOMPoint(e.clientX,e.clientY).matrixTransform(refLamp.ownerSVGElement.getScreenCTM().inverse());
@@ -317,6 +328,14 @@
       '<g class="demoColour"><path d="M58 69 L110 27 L162 69" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="184" cy="58" r="9" fill="none" stroke="currentColor" stroke-width="5"/></g>'+mirror+'<g transform="translate(187 65)">'+hand+'</g>'
     ];
     function showLesson(){
+      if(simulation.dataset.topic==='refraction'){
+        document.querySelector('#demoTitle').textContent='Refraction from air into water';
+        document.querySelector('#demoText').textContent='Follow the beam into water. It bends towards the dashed normal. Drag the lamp to move it, or hold it and turn the ring to aim.';
+        picture.setAttribute('aria-label','An incident ray bends towards the normal as it enters water.');
+        picture.innerHTML='<rect y="40" width="220" height="45" fill="#16435a"/><path d="M0 40 H220" stroke="#a9d3df"/><path d="M110 2 V83" stroke="#abbaca" stroke-dasharray="4 3"/><path class="tutorialRay" pathLength="1" d="M65 5 L110 40 L140 81" fill="none" stroke="#ff8187" stroke-width="3"/>';
+        document.querySelector('#nextTip').textContent='Done';
+        return;
+      }
       document.querySelector('#demoTitle').textContent=lessons[lesson][0];
       document.querySelector('#demoText').textContent=lessons[lesson][1];
       picture.innerHTML=demos[lesson]; picture.setAttribute('aria-label',lessons[lesson][0]+' demonstration');
@@ -324,7 +343,7 @@
     }
     document.querySelector('#openTutorial').onclick=()=>{lesson=0;showLesson();tutorial.showModal()};
     document.querySelector('#closeTutorial').onclick=()=>tutorial.close();
-    document.querySelector('#nextTip').onclick=()=>{if(++lesson===lessons.length)tutorial.close();else showLesson()};
+    document.querySelector('#nextTip').onclick=()=>{if(simulation.dataset.topic==='refraction' || ++lesson===lessons.length)tutorial.close();else showLesson()};
     const fullButton = document.querySelector('#fullscreen');
     function syncFullscreen() {
       const expanded = Boolean(document.fullscreenElement || simulation.classList.contains('expanded'));
@@ -374,37 +393,42 @@
       return arrow;
     }));
     const arrows=makeArrows(layer), refArrows=makeArrows(document.querySelector('#refArrows'));
-    let rays = [];
+    const imageArrows=makeArrows(document.querySelector('#imageArrows'));
+    let imageRays=[], rays = [];
     let frame;
     const glowMean=.60, glowAmplitude=.38;
     document.querySelector('main').style.setProperty('--ray-glow-peak',glowMean+glowAmplitude);
     function animate(time) {
-      if (byId('secret').getAttribute('aria-pressed') === 'true') {
+      const showRefraction=document.querySelector('main').dataset.topic==='refraction';
+      if ((showRefraction?byId('atomicSwitch'):byId('secret')).getAttribute('aria-pressed') === 'true') {
         const phase = motion.matches ? 0 : time * .005;
         const strands = [];
-        for (const [x,y,dx,dy] of rays) {
+        for (const [x,y,dx,dy] of (showRefraction?refRays:rays)) {
           const length = Math.hypot(dx,dy);
           if (length < 1) continue;
           const steps = Math.max(2,Math.ceil(length/5));
           for (let k=0;k<=steps;k++) {
             const t=k/steps, s=t*length;
-            const bend=Math.sin(Math.PI*t)*(2.5*Math.sin(s*.24-phase)+1.1*Math.sin(s*.69+phase*1.6));
+            const bend=(showRefraction?.4:1)*Math.sin(Math.PI*t)*(2.5*Math.sin(s*.24-phase)+1.1*Math.sin(s*.69+phase*1.6));
             strands.push((k?'L':'M')+(x+dx*t-dy*bend/length).toFixed(2)+' '+(y+dy*t+dx*bend/length).toFixed(2));
           }
         }
-        byId('filament').setAttribute('d',strands.join(' '));
+        byId(showRefraction?'atomicBeam':'filament').setAttribute('d',strands.join(' '));
       }
-      const showRefraction=document.querySelector('main').dataset.topic==='refraction';
-      (showRefraction?refRays:rays).forEach(([x, y, dx, dy], rayIndex) => {
-        (showRefraction?refArrows:arrows)[rayIndex].forEach((arrow, index) => {
+      function moveArrows(segments,markers){ segments.forEach(([x, y, dx, dy], rayIndex) => {
+        markers[rayIndex].forEach((arrow, index) => {
           const age = ((motion.matches ? 500 : time) + index * 1000) % 3000;
           const fraction = age / 3000;
           arrow.setAttribute('opacity', Math.hypot(dx,dy)<0.001?0:Math.min(1, age / 100, (3000 - age) / 100));
           arrow.setAttribute('transform', `translate(${x + dx * fraction} ${y + dy * fraction}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
         });
       });
+      }
+      moveArrows(showRefraction?refRays:rays,showRefraction?refArrows:arrows);
+      if(!showRefraction && spatial)moveArrows(imageRays,imageArrows);
       const glow = motion.matches ? 0.65 : glowMean - glowAmplitude * Math.cos(time * Math.PI / 2100);
       document.querySelector(showRefraction?'#refHalo':'#halo').setAttribute('opacity', glow);
+      byId('imageHalo').setAttribute('opacity',glow);
       if (!motion.matches) frame = requestAnimationFrame(animate);
     }
     const byId = id => document.getElementById(id);
@@ -598,11 +622,16 @@
           }
         }
         let height=level;
+        imageRays=[];
+        imageArrows[1].forEach(el=>el.style.display=rays.length>1?'':'none');
         byId('imageBeam').setAttribute('d',rays.map(([ax,ay,vx,vy])=>{
           const start=imagePoint(ax,ay,height);
           height+=Math.hypot(vx,vy)*slope;
-          return 'M'+start+' L'+imagePoint(ax+vx,ay+vy,height);
+          const end=imagePoint(ax+vx,ay+vy,height);
+          imageRays.push([...start,end[0]-start[0],end[1]-start[1]]);
+          return 'M'+start+' L'+end;
         }).join(' '));
+        byId('imageHalo').setAttribute('d',byId('imageBeam').getAttribute('d'));
       }      updateDial();
       applyCamera();
       const segments=rays.map(([ax,ay,vx,vy])=>'M'+ax+' '+ay+' l'+vx+' '+vy);
