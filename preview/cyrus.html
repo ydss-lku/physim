@@ -24,6 +24,7 @@
     .controls label {display:grid}
     input {width:100%;margin:0;accent-color:#6aaaff}
     #angle {grid-column:1/-1;text-align:center}
+    #guide,#halo,#incident,#reflected,#filament,#arrows,#incomingLabel,#outgoingLabel {pointer-events:none}
     #lamp {cursor:grab;touch-action:none}
     .frame { touch-action:none;
       display: block;
@@ -419,6 +420,13 @@
     }
     function switchView(value){
       if(value===spatial)return;
+      for(const id of [drag?.id,...fingers.keys()]){
+        if(id!==undefined && svg.hasPointerCapture(id))svg.releasePointerCapture(id);
+      }
+      clearTimeout(holdTimer);
+      drag=null;
+      fingers.clear();
+      selected=null;
       viewCamera[Number(spatial)]=camera;
       camera=viewCamera[Number(value)] || initialCamera();
       spatial=value;
@@ -677,7 +685,7 @@
       }
       draw();
     });
-    svg.addEventListener('lostpointercapture',()=>{clearTimeout(holdTimer);drag=null;});
+
     const world=byId('world'), fingers=new Map();
     const minZoom=1.23;
     function initialCamera(){return new DOMMatrix().translate(324,90).scale(minZoom).translate(-320,-180);}
@@ -734,7 +742,14 @@
       }else if(e.shiftKey){transformView({x:320,y:180},{x:320,y:180},(next.x-old.x)*0.5,1);}
       else transformView(old,next,0,1);
     });
-    svg.addEventListener('lostpointercapture',e=>fingers.delete(e.pointerId));
+    function finishPointer(e){
+      fingers.delete(e.pointerId);
+      if(drag?.id===e.pointerId){
+        clearTimeout(holdTimer);
+        drag=null;
+      }
+    }
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finishPointer);
     svg.addEventListener('wheel',e=>{
       e.preventDefault();const p=screenPoint(e);transformView(p,p,0,Math.exp(-e.deltaY*.002));
     },{passive:false});
