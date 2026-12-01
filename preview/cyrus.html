@@ -172,7 +172,7 @@
         <label>Source rotation <input id="entryAngle" type="range" min="-180" max="180" step="0.1" value="140"></label>
         <output id="refReading"></output><details><summary>Fine adjustments</summary><button type="button" id="atomicSwitch" aria-label="Switch Godzilla light source" aria-pressed="false">???</button></details>
       </section>
-      <output id="angle"></output>
+      <details id="orbitControls" hidden><summary>3D camera</summary><p>Drag empty space to orbit. Scroll or pinch to zoom.</p><button type="button" data-yaw="-15">Left</button> <button type="button" data-yaw="15">Right</button> <button type="button" data-elev="10">Up</button> <button type="button" data-elev="-10">Down</button> <button type="button" data-zoom="1.2">Closer</button> <button type="button" data-zoom="0.833333">Farther</button></details><output id="angle"></output>
       <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
       <label><span id="depthLabel">Source Y</span> <output id="zRead"></output><input id="sy" type="range" min="62" max="298" value="280"></label>
       <label>Rotate source <output id="sourceAngle"></output><input id="rotation" type="range" min="-180" max="180" step="0.1" value="20"></label>
@@ -311,7 +311,7 @@
       ['Move the source','Drag the light source with one finger. Watch where the beam hits the mirror as you move it sideways.'],
       ['Adjust the mirror','Drag the mirror up or down. Change Mirror length in the panel to catch a beam that just misses its edge.'],
       ['Rotate an object','Hold the source or mirror until the green handle appears. Drag around the circle to change its angle.'],
-      ['Move the camera','Drag empty space to pan. Pinch to zoom and twist two fingers to rotate. With a mouse, scroll to zoom or Shift-drag to rotate.'],
+      ['Move the camera','In 3D, drag empty space to orbit around or above the apparatus. In 2D, drag to pan. Pinch to zoom and twist two fingers to rotate. With a mouse, scroll to zoom or Shift-drag to rotate.'],
       ['Explore the controls','Open the rainbow wheel to change the laser colour. The four-arrow button enters or exits full screen. Restore defaults returns the setup to its starting position.']
     ];
     const tutorial=document.querySelector('#tutorial');
@@ -439,11 +439,27 @@
       return Math.min(horizontal, vertical);
     }
     let spatial=false;
-    const floorProjection=new DOMMatrix([.94,.28,-.34,.64,80,-18]);
+    let yaw=20, cameraElevation=35, verticalScale, floorProjection;
+    function updateProjection(){
+      const a=yaw*Math.PI/180,b=cameraElevation*Math.PI/180;
+      const c=Math.cos(a),s=Math.sin(a),h=Math.sin(b);
+      verticalScale=Math.cos(b);
+      floorProjection=new DOMMatrix().translate(320,180)
+        .multiply(new DOMMatrix([c,s*h,-s,c*h,0,0])).translate(-320,-180);
+    }
+    updateProjection();
+    function orbit(horizontal,vertical){
+      yaw=(yaw+horizontal)%360;
+      const next=Math.max(-85,Math.min(85,cameraElevation+vertical));
+      // At exactly floor level the floor projection cannot be inverted for picking.
+      cameraElevation=Math.abs(next)<1?(vertical<0?-1:1):next;
+      updateProjection();
+      draw();
+    }
     const planeMatrix=()=>spatial?floorProjection:new DOMMatrix();
     function elevation(z=+byId('mirrorHeight').value){
 
-      return new DOMPoint(0,-z,0,0).matrixTransform(floorProjection.inverse());
+      return new DOMPoint(0,-z*verticalScale,0,0).matrixTransform(floorProjection.inverse());
     }
     function switchView(value){
       if(value===spatial)return;
@@ -456,7 +472,7 @@
       selected=null;
       viewCamera[Number(spatial)]=camera;
       camera=viewCamera[Number(value)] || initialCamera();
-      spatial=value;
+      spatial=value; byId('orbitControls').hidden=!value;
       byId('view2').setAttribute('aria-pressed',String(!value));
       byId('view3').setAttribute('aria-pressed',String(value));
       byId('pitchControl').hidden=!value; byId('heightControl').hidden=!value; byId('sourceHeightControl').hidden=!value;
@@ -495,7 +511,7 @@
         const x=-dy*r+dx*forward,y=dx*r+dy*forward,z=u*cs+f*sn;
         const lift=elevation(z);
         const p=new DOMPoint(x+lift.x,y+lift.y,0,0).matrixTransform(inverseYaw);
-        return {x:p.x,y:p.y,depth:.34*x+.94*y+.6968*z};
+        return {x:p.x,y:p.y,depth:verticalScale*(-floorProjection.c*x+floorProjection.a*y)+Math.sin(cameraElevation*Math.PI/180)*z};
       }
       const faces=gloveFaces.map(({points,fill})=>{
         const pts=points.map(project);
@@ -674,7 +690,7 @@
     }
     document.querySelectorAll('input:not(.refraction-label input)').forEach(input => input.addEventListener('input',draw));
     byId('reset').addEventListener('click', () => {
-      viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=0; byId('sat').value=100; paint(); selected = null;
+      yaw=20;cameraElevation=35;updateProjection();viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=0; byId('sat').value=100; paint(); selected = null;
       for (const input of document.querySelectorAll('.controls input:not(.refraction-label input)')) input.value = input.defaultValue;
       draw();
     });
@@ -737,11 +753,14 @@
         }
         if(spatial && (drag.target==='lamp'||drag.target==='height')){
           const movement=new DOMPoint(dx,dy,0,0).matrixTransform(floorProjection);
-          if(drag.target==='height') byId('mirrorHeight').value=drag.level-movement.y;
+          if(drag.target==='height') byId('mirrorHeight').value=drag.level-movement.y/verticalScale;
           else {
-            const floorX=movement.x/floorProjection.a;
+            const sideways=Math.abs(floorProjection.a)>=Math.abs(floorProjection.c);
+            const delta=movement.x/(sideways?floorProjection.a:floorProjection.c);
+            const floorX=sideways?delta:0;
+            if(!sideways)byId('sy').value=y+delta;
             byId('sx').value=x+floorX;
-            byId('sourceHeight').value=drag.level+floorProjection.b*floorX-movement.y;
+            byId('sourceHeight').value=drag.level+((sideways?floorProjection.b:floorProjection.d)*delta-movement.y)/verticalScale;
           }
           draw(); return;
         }
@@ -804,7 +823,8 @@
         const length=p=>Math.hypot(p.x-other.x,p.y-other.y);
         const angle=p=>Math.atan2(p.y-other.y,p.x-other.x)*180/Math.PI;
         if(length(old)>0.1 && length(next)>0.1) transformView(other,other,angle(next)-angle(old),length(next)/length(old));
-      }else if(e.shiftKey){transformView({x:320,y:180},{x:320,y:180},(next.x-old.x)*0.5,1);}
+      }else if(spatial && !e.shiftKey){orbit((next.x-old.x)*.45,(next.y-old.y)*.35);}
+      else if(e.shiftKey){transformView({x:320,y:180},{x:320,y:180},(next.x-old.x)*0.5,1);}
       else transformView(old,next,0,1);
     });
     function finishPointer(e){
@@ -815,6 +835,10 @@
       }
     }
     for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finishPointer);
+    byId('orbitControls').addEventListener('click',e=>{
+      if(e.target.dataset.zoom)transformView({x:320,y:180},{x:320,y:180},0,Number(e.target.dataset.zoom));
+      else if(e.target.matches('button'))orbit(Number(e.target.dataset.yaw||0),Number(e.target.dataset.elev||0));
+    });
     svg.addEventListener('wheel',e=>{
       e.preventDefault();const p=screenPoint(e);transformView(p,p,0,Math.exp(-e.deltaY*.002));
     },{passive:false});
