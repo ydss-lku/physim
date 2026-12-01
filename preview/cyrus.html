@@ -141,7 +141,7 @@
         </g>
         <path id="filament" display="none" fill="none" stroke-width="1.2" stroke-linejoin="round"/>
         <g id="arrows" fill="#ffc2bf"></g>
-        <g id="lamp"><circle r="22" fill="transparent"/><g id="sourceDepth" pointer-events="none" style="filter:brightness(.53)"></g><g id="palmSides" pointer-events="none"></g><g id="standardSource"><use href="#lampBody"/></g><g id="gauntlet" display="none" stroke="#41242a" stroke-width="1.1" stroke-linejoin="round"><g fill="#b73839"><path d="M-10 -4 L-15 -14 Q-16 -18 -13 -18 L-6 -9 L-9 -22 Q-9 -25 -6 -24 L-2 -11 L-3 -25 Q-2 -28 1 -25 L3 -11 L4 -23 Q6 -26 8 -22 L7 -7 L11 -13 Q15 -15 14 -10 L10 2 L8 9 L6 21 L-6 21 L-8 9 Z"/></g><path fill="#d6a657" d="M-9 -4 L-3 -8 L6 -6 L9 0 L5 8 L-5 9 L-9 3 Z M-6 12 L6 11 L5 18 L-5 19 Z"/><path fill="none" d="M-12 -13 l3 -2 M-8 -17 l4 -1 M-3 -19 h4 M4 -17 h4 M-6 14 l11 -1"/><circle r="4.8" fill="#272932"/><circle id="core" r="3.4" stroke="none"/></g></g>
+        <g id="lamp"><circle r="22" fill="transparent"/><g id="sourceDepth" pointer-events="none"></g><g id="palmSides" pointer-events="none"></g><g id="standardSource"><use href="#lampBody"/></g><g id="gauntlet" display="none" stroke="#41242a" stroke-width="1.1" stroke-linejoin="round"><g fill="#b73839"><path d="M-10 -4 L-15 -14 Q-16 -18 -13 -18 L-6 -9 L-9 -22 Q-9 -25 -6 -24 L-2 -11 L-3 -25 Q-2 -28 1 -25 L3 -11 L4 -23 Q6 -26 8 -22 L7 -7 L11 -13 Q15 -15 14 -10 L10 2 L8 9 L6 21 L-6 21 L-8 9 Z"/></g><path fill="#d6a657" d="M-9 -4 L-3 -8 L6 -6 L9 0 L5 8 L-5 9 L-9 3 Z M-6 12 L6 11 L5 18 L-5 19 Z"/><path fill="none" d="M-12 -13 l3 -2 M-8 -17 l4 -1 M-3 -19 h4 M4 -17 h4 M-6 14 l11 -1"/><circle r="4.8" fill="#272932"/><circle id="core" r="3.4" stroke="none"/></g></g>
         <g id="depthGrip" style="cursor:grab;touch-action:none"><title>Drag to move the source in depth (Z)</title><rect x="-13" y="-11" width="26" height="22" rx="5" fill="#18354c" stroke="#8ddaff"/><text y="5" font-size="14" fill="white">Z</text></g><text pointer-events="none" id="incomingLabel">Incident ray</text>
         <text pointer-events="none" id="outgoingLabel">Reflected ray</text></g>
       </g>
@@ -503,7 +503,13 @@
     }
     armour([[0,0,-3.2,7,7],[0,0,-1,6.5,6.5]],'#e8b664',12);
     armour([[0,0,-1.1,4.6,4.6],[0,0,0,4.4,4.4]],'core',16);
-    function renderGlove(dx,dy,pitch,inverseYaw,group=byId('palmSides'),handedness=1){
+    // Source-space vertices are fixed: right, up and forward (along the beam).
+    const rear=[[-9,-5,-24],[9,-5,-24],[9,5,-24],[-9,5,-24]];
+    const front=rear.map(([r,u])=>[r,u,0]);
+    const lampFaces=[{points:rear,fill:'#667787'},
+      ...rear.map((v,i)=>({points:[v,rear[(i+1)%4],front[(i+1)%4],front[i]],fill:['#657588','#99a9b9','#b8c6d6','#8292a3'][i]})),
+      {points:front,fill:'#fff0b8',emitter:true}];
+    function renderSource(faces3D,dx,dy,pitch,inverseYaw,group,handedness=1){
       const cs=Math.cos(pitch),sn=Math.sin(pitch);
       function project([r,u,f]){
         r*=handedness;
@@ -513,16 +519,19 @@
         const p=new DOMPoint(x+lift.x,y+lift.y,0,0).matrixTransform(inverseYaw);
         return {x:p.x,y:p.y,depth:verticalScale*(-floorProjection.c*x+floorProjection.a*y)+Math.sin(cameraElevation*Math.PI/180)*z};
       }
-      const faces=gloveFaces.map(({points,fill})=>{
+            const facing=verticalScale*(-floorProjection.c*dx+floorProjection.a*dy)*cs+
+        Math.sin(cameraElevation*Math.PI/180)*sn;
+      const faces=faces3D.map(({points,fill,emitter})=>{
         const pts=points.map(project);
-        return {pts,fill,key:pts.reduce((sum,p)=>sum+p.depth,0)/pts.length};
+        return {pts,fill,visible:!(emitter||fill==='core')||facing>0,key:pts.reduce((sum,p)=>sum+p.depth,0)/pts.length};
       }).sort((a,b)=>a.key-b.key);
-      faces.forEach(({pts,fill},i)=>{
+      faces.forEach(({pts,fill,visible},i)=>{
         const path=group.children[i]||group.appendChild(document.createElementNS(group.namespaceURI,'path'));
+        path.style.display=visible?'':'none';
         const colour=fill==='core'?'var(--beam-colour,#ff6666)':fill;
         path.setAttribute('d','M'+pts.map(p=>p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' L')+' Z');
         path.setAttribute('fill',colour);
-        path.setAttribute('stroke',fill==='core'?colour:'#652b31');
+        path.setAttribute('stroke',fill==='core'?colour:faces3D===lampFaces?'#51606e':'#652b31');
         path.setAttribute('stroke-width','.38');
         path.style.filter=fill==='core'?'drop-shadow(0 0 1px var(--beam-colour))':'';
       });
@@ -550,25 +559,16 @@
       byId('mirrorAxis').textContent=spatial?'Mirror depth (Z)':'Mirror Y';
       byId('depthLabel').textContent=spatial?'Source depth (Z)':'Source Y';
       const palm=byId('gauntlet');
-      const palmUp=elevation(1), localRotation=new DOMMatrix().rotate(-degrees);
-      const rise=elevation(spatial?Math.sin(pitch):0).matrixTransform(localRotation);
-      byId('standardSource').setAttribute('transform',spatial?'matrix(1 0 '+(-rise.x)+' '+(Math.cos(pitch)-rise.y)+' 0 0)':'translate(0 0)');
+      const localRotation=new DOMMatrix().rotate(-degrees);
       const glove=byId('secret').getAttribute('aria-pressed')==='true';
       palm.style.display=spatial?'none':'';
-      const mesh=byId('palmSides');
+      byId('standardSource').style.display=spatial?'none':'';
+      const mesh=byId('palmSides'), housingMesh=byId('sourceDepth');
       mesh.style.display=spatial&&glove?'':'none';
-      if(spatial&&glove) renderGlove(dx,dy,pitch,localRotation);
+      housingMesh.style.display=spatial&&!glove?'':'none';
+      if(spatial)renderSource(glove?gloveFaces:lampFaces,dx,dy,pitch,localRotation,glove?mesh:housingMesh);
       byId('depthGrip').setAttribute('display',spatial?'inline':'none');
       byId('depthGrip').setAttribute('transform','translate('+(x+30)+' '+(y+28)+')');
-      const depth=byId('sourceDepth');
-      depth.style.display=spatial&&!glove?'':'none';
-      if(spatial&&!glove){
-        const local=elevation(-1).matrixTransform(localRotation);
-        if(!depth.childElementCount){
-          for(let n=8;n>=1;n--){const slice=document.createElementNS(depth.namespaceURI,'use');slice.setAttribute('href','#standardSource');depth.append(slice);}
-        }
-        [...depth.children].forEach((slice,index)=>slice.setAttribute('transform','translate('+local.x*(8-index)+' '+local.y*(8-index)+')'));
-      }
       const up=elevation();
       byId('mirrorFace').setAttribute('d',spatial?'M'+left+' L'+right+' l'+up.x+' '+up.y+' L'+(left[0]+up.x)+' '+(left[1]+up.y)+' Z':'');
       byId('sourceAngle').textContent = degrees.toFixed(1)+'°';
@@ -624,19 +624,8 @@
         const housing=byId('imageHousing'),hand=byId('imageGlove');
         housing.style.display=glove?'none':'';
         hand.style.display=glove?'':'none';
-        if(glove){
-          hand.style.setProperty('--beam-colour','var(--ray-colour)');
-          renderGlove(fx,fy,pitch,new DOMMatrix(),hand,-1);
-        }else{
-          const rise=elevation(Math.sin(pitch)),cs=Math.cos(pitch);
-          for(let i=8;i>=0;i--){
-            const part=housing.children[8-i]||housing.appendChild(document.createElementNS(housing.namespaceURI,'use'));
-            const lift=elevation(-i);
-            part.setAttribute('href','#lampBody');
-            part.setAttribute('transform','matrix('+[fy,-fx,-fx*cs-rise.x,-fy*cs-rise.y,lift.x,lift.y].join(' ')+')');
-            if(i)part.style.filter='brightness(.53)';
-          }
-        }
+        hand.style.setProperty('--beam-colour','var(--ray-colour)');
+        renderSource(glove?gloveFaces:lampFaces,fx,fy,pitch,new DOMMatrix(),glove?hand:housing,-1);
         let height=level;
         imageRays=[];
         imageArrows[1].forEach(el=>el.style.display=rays.length>1?'':'none');
