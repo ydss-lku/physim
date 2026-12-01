@@ -123,7 +123,11 @@
       </defs>
       <g id="world"><g fill="currentColor" text-anchor="middle">
         <rect x="36" y="36" width="568" height="288" fill="none" stroke="#bac7d5" opacity=".32" stroke-dasharray="2 5"/>
-        <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
+        <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><defs><clipPath id="mirrorWindow"><use href="#mirrorFace"/></clipPath></defs>
+        <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".86">
+          <path id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
+          <g id="imageSource"><g id="imageHousing"></g><g id="imageGlove"></g></g>
+        </g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
         <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
         <g id="meter" fill="#a2b2c4" font-size="10" aria-label="Protractor, zero at the normal"></g>
         <path d="M320 56 V220" stroke="#abbaca" stroke-dasharray="7 5"/>
@@ -172,7 +176,7 @@
       <label>Rotate plane mirror <output id="tiltValue"></output><input id="tilt" type="range" min="-90" max="90" value="0"></label>
       <label><span id="mirrorAxis">Mirror Y</span><input id="mirrorY" type="range" min="36" max="324" value="180"></label>
       <button id="secret" type="button" aria-label="Switch light source" aria-pressed="false">???</button></details><label>Mirror length<input id="mirrorLength" type="range" min="80" max="620" value="308"></label>
-      <label id="pitchControl" hidden>Source pitch <output id="pitchValue"></output><input id="pitch" type="range" min="-85" max="85" step="0.1" value="0"></label><label id="sourceHeightControl" hidden>Source height (Y) <output id="sourceLevel"></output><input id="sourceHeight" type="range" min="0" max="150" value="30"></label><label id="heightControl" hidden>Mirror height <output id="mirrorLevel"></output><input id="mirrorHeight" type="range" min="10" max="150" value="65"></label>
+      <label id="pitchControl" hidden>Source pitch <output id="pitchValue"></output><input id="pitch" type="range" min="-85" max="85" step="0.1" value="0"></label><label id="sourceHeightControl" hidden>Source height (Y) <output id="sourceLevel"></output><input id="sourceHeight" type="range" min="0" max="150" value="30"></label><label id="heightControl" hidden>Mirror height <output id="mirrorLevel"></output><input id="mirrorHeight" type="range" min="10" max="150" value="140"></label>
       <button id="reset" type="button">Restore defaults</button>
     </section>
     <dialog id="tutorial" aria-labelledby="demoTitle"><h2 id="demoTitle"></h2>
@@ -459,9 +463,10 @@
     }
     armour([[0,0,-3.2,7,7],[0,0,-1,6.5,6.5]],'#e8b664',12);
     armour([[0,0,-1.1,4.6,4.6],[0,0,0,4.4,4.4]],'core',16);
-    function renderGlove(dx,dy,pitch,inverseYaw){
-      const group=byId('palmSides'), cs=Math.cos(pitch),sn=Math.sin(pitch);
+    function renderGlove(dx,dy,pitch,inverseYaw,group=byId('palmSides'),handedness=1){
+      const cs=Math.cos(pitch),sn=Math.sin(pitch);
       function project([r,u,f]){
+        r*=handedness;
         const forward=f*cs-u*sn;
         const x=-dy*r+dx*forward,y=dx*r+dy*forward,z=u*cs+f*sn;
         const lift=elevation(z);
@@ -566,7 +571,39 @@
       } else {
         byId('angle').textContent = inside ? 'Move the source outside the mirror' : contactHeight>ceiling && distance>0 ? 'Beam passes above the mirror' : floorLimit<distance && distance>0 ? 'Beam reaches the floor before the mirror' : 'Beam misses the mirror';
       }
-      updateDial();
+      byId('mirrorScene').setAttribute('display',spatial?'inline':'none');
+      if(spatial){
+        // Reflect floor coordinates across the vertical mirror plane; height is unchanged.
+        function imagePoint(px,py,height){
+          const distance=(px-320)*nx+(py-mirrorY)*ny, lift=elevation(height);
+          return [px-2*distance*nx+lift.x,py-2*distance*ny+lift.y];
+        }
+        const [ix,iy]=imagePoint(x,y,level);
+        byId('imageSource').setAttribute('transform','translate('+ix+' '+iy+')');
+        const fx=dx-2*dot*nx,fy=dy-2*dot*ny;
+        const housing=byId('imageHousing'),hand=byId('imageGlove');
+        housing.style.display=glove?'none':'';
+        hand.style.display=glove?'':'none';
+        if(glove){
+          hand.style.setProperty('--beam-colour','var(--ray-colour)');
+          renderGlove(fx,fy,pitch,new DOMMatrix(),hand,-1);
+        }else{
+          const rise=elevation(Math.sin(pitch)),cs=Math.cos(pitch);
+          for(let i=8;i>=0;i--){
+            const part=housing.children[8-i]||housing.appendChild(document.createElementNS(housing.namespaceURI,'use'));
+            const lift=elevation(-i);
+            part.setAttribute('href','#lampBody');
+            part.setAttribute('transform','matrix('+[fy,-fx,-fx*cs-rise.x,-fy*cs-rise.y,lift.x,lift.y].join(' ')+')');
+            if(i)part.style.filter='brightness(.53)';
+          }
+        }
+        let height=level;
+        byId('imageBeam').setAttribute('d',rays.map(([ax,ay,vx,vy])=>{
+          const start=imagePoint(ax,ay,height);
+          height+=Math.hypot(vx,vy)*slope;
+          return 'M'+start+' L'+imagePoint(ax+vx,ay+vy,height);
+        }).join(' '));
+      }      updateDial();
       applyCamera();
       const segments=rays.map(([ax,ay,vx,vy])=>'M'+ax+' '+ay+' l'+vx+' '+vy);
       byId('floorTrace').setAttribute('d',spatial?segments.join(' '):'');
