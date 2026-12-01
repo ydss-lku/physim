@@ -311,7 +311,7 @@
       ['Move the source','Drag the light source with one finger. Watch where the beam hits the mirror as you move it sideways.'],
       ['Adjust the mirror','Drag the mirror up or down. Change Mirror length in the panel to catch a beam that just misses its edge.'],
       ['Rotate an object','Hold the source or mirror until the green handle appears. Drag around the circle to change its angle.'],
-      ['Move the camera','In 3D, drag empty space to orbit around or above the apparatus. In 2D, drag to pan. Pinch to zoom and twist two fingers to rotate. With a mouse, scroll to zoom or Shift-drag to rotate.'],
+      ['Move the camera','In 3D, drag empty space to orbit around or above the apparatus. In 2D, drag to pan. Pinch or scroll to zoom. In 2D, twist two fingers or Shift-drag to rotate.'],
       ['Explore the controls','Open the rainbow wheel to change the laser colour. The four-arrow button enters or exits full screen. Restore defaults returns the setup to its starting position.']
     ];
     const tutorial=document.querySelector('#tutorial');
@@ -822,8 +822,8 @@
       if(other){
         const length=p=>Math.hypot(p.x-other.x,p.y-other.y);
         const angle=p=>Math.atan2(p.y-other.y,p.x-other.x)*180/Math.PI;
-        if(length(old)>0.1 && length(next)>0.1) transformView(other,other,angle(next)-angle(old),length(next)/length(old));
-      }else if(spatial && !e.shiftKey){orbit((next.x-old.x)*.45,(next.y-old.y)*.35);}
+        if(length(old)>0.1 && length(next)>0.1) transformView(other,other,spatial?0:angle(next)-angle(old),length(next)/length(old));
+      }else if(spatial){orbit((old.x-next.x)*.45,(next.y-old.y)*.35);}
       else if(e.shiftKey){transformView({x:320,y:180},{x:320,y:180},(next.x-old.x)*0.5,1);}
       else transformView(old,next,0,1);
     });
