@@ -10,6 +10,7 @@
 html[data-style="tech"] body{font-family:Oxanium,"Microsoft JhengHei",system-ui,sans-serif}
 html[data-style="tech"] h1{color:#fcee0a;font-size:clamp(25px,3.3vw,39px);line-height:1.1;font-weight:750;letter-spacing:-.025em}
 html[data-style="tech"] h1 small{font-family:"Microsoft JhengHei",sans-serif}
+footer[data-author-credit]{display:flex;align-items:center;text-align:center;padding:8px 12px 20px}
 </style></head><body>
 <main><h1>Reflection and Refraction <small lang="zh-HK">反射與折射</small></h1><p translate="no">Designed by Cyrus</p>
 <iframe src="assets/cyrus-optics.html" title="Cyrus’s reflection and refraction simulation" allowfullscreen></iframe></main>
@@ -31,7 +32,7 @@ opticsFrame.addEventListener('load',syncOpticsTypography);
 new MutationObserver(syncOpticsTypography).observe(document.documentElement,{attributes:true,attributeFilter:['data-style']});
 </script>
 <!-- shared-footer -->
-<footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
+<footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Cyrus | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
 <!-- /shared-footer -->
 <!-- shared-navigation -->
 <script>
