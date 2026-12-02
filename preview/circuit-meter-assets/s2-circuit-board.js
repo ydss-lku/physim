@@ -125,11 +125,12 @@ function praise(){
  if(!matchMedia('(min-width:900px)').matches)return;
  document.querySelector('.great-job')?.remove();
  const badge=document.createElement('div');
- badge.className='great-job';badge.textContent='Great job!';board.closest('.left').append(badge);
+ badge.className='great-job';badge.textContent='Great job!';el('challenge-win').prepend(badge);
  badge.onanimationend=()=>badge.remove();
  applause.currentTime=0;
  applause.play().catch(()=>{});
 }
+el('challenge-win').addEventListener('close',()=>{applause.pause();document.querySelector('.great-job')?.remove();});
 let freeBoard=null, matched=false;
 function matchesChallenge(){
  const nodes=Array.from({length:12},(_,n)=>n);
@@ -311,13 +312,13 @@ function render() {
  if(correct && !matched){
    finishRace();
    el('challenge-message').textContent=pick('Congratulations! Your circuit matches the card.','恭喜你！你砌嘅電路同圖卡相符。');
-   el('challenge-win').showModal();
+   el('challenge-win').showModal();praise();
  }
  matched=correct;
  const result=solve(parts), degree=Array(12).fill(0);
  const fault=result.state==='short'?disconnectTarget():null;
  if(fault){if(!applause.paused)applause.pause();document.querySelector('.great-job')?.remove();}
- if(result.state==='closed'){earned=true;failures=0;guide=null;if(!closed&&!freeBoard)praise();}
+ if(result.state==='closed'){earned=true;failures=0;guide=null;}
  closed=result.state==='closed';
  const activeSlot=document.activeElement?.getAttribute('data-slot');
  const bulbNames=new Map(slots.filter(s=>parts[s.id]?.type==='bulb').map((s,i)=>[s.id,'L'+(i+1)]));
