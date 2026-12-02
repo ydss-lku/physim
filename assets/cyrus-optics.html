@@ -1,0 +1,869 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cyrus</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      display: grid;
+      place-items: center;
+      background: #090c12;
+    }
+    main {
+      width: min(100%, 1024px);
+      padding-block: 12px;
+      gap: 8px;
+      display: grid;
+      place-items: center;
+      background: #0b1016;
+    }
+    .controls {width:90%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;color:#e8eef7;font:14px system-ui}
+    .controls label {display:grid}
+    input {width:100%;margin:0;accent-color:#6aaaff}
+    #angle {grid-column:1/-1;text-align:center}
+    #guide,#halo,#incident,#reflected,#filament,#arrows,#incomingLabel,#outgoingLabel {pointer-events:none}
+    #lamp {cursor:grab;touch-action:none}
+    .frame { touch-action:none;
+      display: block;
+      background: #05070b;
+      color: #e8eef7;
+      font: 15px system-ui, sans-serif;
+      box-sizing: border-box;
+      width: 90%;
+      aspect-ratio: 16 / 9;
+      border: 2px solid #438dff;
+      box-shadow: 0 0 4px #438dffcc, 0 0 14px #438dff66;
+    }
+    .stage{position:relative;width:90%}.stage .frame{width:100%}
+    .palette{position:absolute;right:6px;bottom:6px;color:white;font:13px system-ui}.palette summary{cursor:pointer;background:#132232;border:1px solid #8aa5be;border-radius:4px;padding:6px;list-style:none}
+    .picker{position:absolute;right:0;bottom:100%;width:178px;background:#15202b;padding:9px;border-radius:6px}
+    .wheel{display:block;width:64px;height:64px;margin:auto;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);border:2px solid white;touch-action:none;cursor:crosshair}
+    main {box-sizing:border-box;aspect-ratio:627/322;grid-template-columns:minmax(0,378fr) minmax(0,174fr);grid-template-rows:minmax(0,1fr);gap:3%;padding:4.3% 4% 5% 5%;align-items:stretch}
+    body {container-type:inline-size}
+    main {position:relative;--panel-inset:min(4.3vw,44px) min(4vw,41px) min(5vw,51px) min(5vw,51px);padding:var(--panel-inset)}
+    .stage,.controls {width:100%;min-width:0;min-height:0}
+    .stage .frame {height:100%;aspect-ratio:auto}
+    .controls {box-sizing:border-box;border:1px solid #65798e;padding:8px;grid-template-columns:minmax(0,1fr);align-content:start;overflow:auto;
+      box-shadow: 0 0 3px #c1c7ce99, 0 0 11px #b6bbc147}
+    #fullscreen {position:absolute;right:6px;top:6px;background:#132232;color:white;border:1px solid #8aa5be;border-radius:4px;padding:6px;cursor:pointer}
+    main:fullscreen,main.expanded {width:100%;height:100dvh;max-width:none;aspect-ratio:auto}
+    main.expanded {position:fixed;inset:0;z-index:10}
+    @media(max-width:600px) and (orientation:portrait) {
+      main {aspect-ratio:auto;--panel-inset:8px;padding:var(--panel-inset);grid-template-columns:100%;grid-template-rows:auto auto;gap:8px}
+      .stage {aspect-ratio:378/263}
+      main:fullscreen,main.expanded {align-content:start;overflow:auto}
+    }
+    main:is(:fullscreen,.expanded) {display:block;padding:0;overflow:hidden;background:#05070b}
+    main:is(:fullscreen,.expanded) .stage {width:100%;height:100%;aspect-ratio:auto}
+    main:is(:fullscreen,.expanded) .controls {display:none}
+    main:is(:fullscreen,.expanded) .frame {border:0;box-shadow:none}
+    #fullscreen svg,.bookIcon{width:24px;height:24px;vertical-align:middle}
+    .rainbowIcon{display:block;width:22px;height:22px;border-radius:50%;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);mask:radial-gradient(circle,transparent 25%,black 29%);animation:rainbowTurn 5s linear infinite}
+    @keyframes rainbowTurn{to{transform:rotate(360deg)}}
+    #tutorial{max-width:min(340px,82vw);background:#172534;color:white;border:1px solid #82aeda;border-radius:8px;font:16px system-ui}
+    #tutorial::backdrop{background:#000a}
+    #tutorial svg{display:block;width:100%;background:#07111a}
+    #tutorial footer{display:flex;justify-content:space-between}
+    .demoMove{animation:demoMove 3s ease-in-out infinite alternate}
+    @keyframes demoMove{to{transform:translate(45px,-15px)}}
+    @media(prefers-reduced-motion:reduce){.rainbowIcon,.demoMove{animation:none}}
+    .sourceSlide{animation:sourceSlide 3s ease-in-out infinite alternate}@keyframes sourceSlide{to{transform:translateX(45px)}}
+    .demoMirror{animation:mirrorSlide 2s ease-in-out infinite alternate}
+    .demoRotate{transform-origin:110px 43px;animation:dialTurn 2s ease-in-out infinite alternate}
+    .demoCamera{transform-origin:center;animation:cameraMove 3s ease-in-out infinite alternate}
+    .demoColour{animation:colourChange 3s linear infinite alternate}
+    @keyframes mirrorSlide{to{transform:translateY(32px)}}
+    @keyframes dialTurn{from{transform:rotate(-40deg)}to{transform:rotate(45deg)}}
+    @keyframes cameraMove{to{transform:translate(12px,5px) rotate(10deg) scale(1.25)}}
+    @keyframes colourChange{0%{color:#ff5555}50%{color:#60ddff}100%{color:#86ee84}}
+    @media(prefers-reduced-motion:reduce){#demoPicture *{animation:none}}
+    .dimensions{position:absolute;top:6px;left:6px;display:flex;gap:4px}.dimensions button{width:36px;height:36px;color:white;background:#132232;border:1px solid #8aa5be;border-radius:4px}.dimensions [aria-pressed="true"]{background:#254f75;border-color:#92cbff}.controls [hidden]{display:none}
+    .frameRects {position:absolute;inset:0;pointer-events:none;color:var(--ray-colour);mix-blend-mode:screen}
+    .frameRects i {position:absolute;box-sizing:border-box;border:4px solid currentColor;border-radius:0;animation:shrinkToPanels 4s linear infinite;
+      border-color:color-mix(in srgb,currentColor 35%,white);
+      --near-glow:color-mix(in srgb,currentColor 65%,transparent);
+      --soft-glow:color-mix(in srgb,currentColor 26%,transparent);
+      box-shadow:0 0 5px 1px var(--near-glow),0 0 17px 4px var(--soft-glow),
+                 inset 0 0 5px 1px var(--near-glow),inset 0 0 17px 4px var(--soft-glow)}
+    @keyframes shrinkToPanels {
+      0% {inset:0;opacity:0}
+      8%,36% {opacity:var(--ray-glow-peak)}
+      50%,100% {inset:var(--panel-inset);opacity:0}
+    }
+    @media(prefers-reduced-motion:reduce){.frameRects{display:none}}
+    main:is(:fullscreen,.expanded) .frameRects{display:none}
+    .topic-menu{position:absolute;z-index:3;right:6px;top:2px;color:#edf4fc;font:15px system-ui}
+    .topic-menu summary{display:grid;place-items:center;width:34px;height:32px;cursor:pointer;border-radius:4px;background:#16212e;list-style:none}
+    .topic-menu summary::-webkit-details-marker{display:none}
+    .topic-menu nav{position:absolute;right:0;display:grid;background:#16212e;border:1px solid #718397;padding:4px}
+    .topic-menu button{padding:8px 14px;text-align:left;color:inherit;border:0;background:transparent;cursor:pointer}
+    .topic-menu button[aria-pressed="true"]{background:#294961}
+    main[data-topic="refraction"] .stage > :is(svg,.dimensions),
+    main[data-topic="refraction"] .controls > :not(.refraction-label):not(#openTutorial){display:none}
+    main:not([data-topic="refraction"]) .refraction-canvas,
+    main:not([data-topic="refraction"]) .refraction-label{display:none}
+    .refraction-label{margin:0;font:inherit}.refraction-label label{margin:10px 0}.refraction-canvas svg{display:block;width:100%;height:100%}
+    @media(max-width:600px) and (orientation:portrait){main:has(.topic-menu){padding-top:38px}}
+    main:is(:fullscreen,.expanded)>.topic-menu{display:none}
+    .tutorialRay{stroke-dasharray:1;animation:traceRefraction 3s linear infinite}@keyframes traceRefraction{0%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.tutorialRay{animation:none}}#imageSideTint,#imageSideLabel{display:none;position:fixed;pointer-events:none;z-index:9}
+main.image-side:not([data-topic="refraction"]) #imageSideTint{display:block;inset:0;background:var(--ray-colour);opacity:.15;mix-blend-mode:normal;backdrop-filter:sepia(1)}
+main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bottom:12px;left:12px;color:color-mix(in srgb,var(--ray-colour) 78%,black);background:#fff9;padding:3px 7px;font:bold 13px system-ui;letter-spacing:.08em}
+</style>
+</head>
+<body>
+  <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
+          <feGaussianBlur stdDeviation="5"/>
+        </filter><g id="lampBody"><rect x="-10" y="-3" width="20" height="27" rx="4" fill="#b8c6d6"/><path d="M-9 -3 H9" stroke="#fff0b8" stroke-width="4"/></g></defs></svg>
+    <details class="topic-menu"><summary aria-label="Choose simulation" title="Choose simulation"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="4" cy="5" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="4" cy="19" r="1.6"/><path d="M8 4h13v2H8z M8 11h13v2H8z M8 18h13v2H8z"/></svg></summary><nav aria-label="Simulations"><button type="button" data-topic="reflection" aria-pressed="true">Reflection</button><button type="button" data-topic="refraction" aria-pressed="false">Refraction</button></nav></details>
+
+    <div class="frameRects" aria-hidden="true"><i></i></div>
+    <div class="stage"><svg class="frame" viewBox="0 -43 640 446" aria-label="Reflection at a plane mirror">
+      <defs>
+        
+      </defs>
+      <g id="world"><g fill="currentColor" text-anchor="middle">
+        <rect x="36" y="36" width="568" height="288" fill="none" stroke="#bac7d5" opacity=".32" stroke-dasharray="2 5"/>
+        <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><defs><clipPath id="mirrorWindow"><use href="#mirrorFace"/></clipPath></defs>
+        <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".5">
+          <path stroke-dasharray="1 5" id="imageHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"/><g id="imageArrows" fill="var(--ray-colour)"></g><path stroke-dasharray=".1 5" stroke-linecap="round" id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
+          <defs><pattern id="sourceDots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="white"/></pattern><mask id="dottedSource" maskUnits="userSpaceOnUse" x="-80" y="-2400" width="160" height="4800"><rect x="-80" y="-2400" width="160" height="4800" fill="url(#sourceDots)"/></mask></defs><g id="imageSource" mask="url(#dottedSource)"><g id="imageShape"><g id="imageHousing"></g><g id="imageGlove"></g></g></g>
+        </g><defs><filter id="outlineOnly" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.6"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="var(--ray-colour)"/><feComposite in2="edge" operator="in"/></filter></defs><g id="imageOutline" display="none" pointer-events="none"><use href="#imageShape" filter="url(#outlineOnly)"/></g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
+        <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
+        <g id="meter" fill="#a2b2c4" font-size="10" aria-label="Protractor, zero at the normal"></g>
+        <path d="M320 56 V220" stroke="#abbaca" stroke-dasharray="7 5"/>
+        <text x="320" y="234">Normal</text>
+        </g>
+        <g fill="none" stroke="#ff334b" stroke-width="14" filter="url(#rayGlow)" id="halo">
+          <use href="#incident"/><use href="#reflected"/>
+        </g>
+        <g fill="none" stroke="#ff858a" stroke-width="2">
+          <path id="incident"/><path id="reflected"/>
+        </g>
+        <path id="filament" display="none" fill="none" stroke-width="1.2" stroke-linejoin="round"/>
+        <g id="arrows" fill="#ffc2bf"></g>
+        <g id="lamp"><circle r="22" fill="transparent"/><g id="sourceDepth" pointer-events="none"></g><g id="palmSides" pointer-events="none"></g><g id="standardSource"><use href="#lampBody"/></g><g id="gauntlet" display="none" stroke="#41242a" stroke-width="1.1" stroke-linejoin="round"><g fill="#b73839"><path d="M-10 -4 L-15 -14 Q-16 -18 -13 -18 L-6 -9 L-9 -22 Q-9 -25 -6 -24 L-2 -11 L-3 -25 Q-2 -28 1 -25 L3 -11 L4 -23 Q6 -26 8 -22 L7 -7 L11 -13 Q15 -15 14 -10 L10 2 L8 9 L6 21 L-6 21 L-8 9 Z"/></g><path fill="#d6a657" d="M-9 -4 L-3 -8 L6 -6 L9 0 L5 8 L-5 9 L-9 3 Z M-6 12 L6 11 L5 18 L-5 19 Z"/><path fill="none" d="M-12 -13 l3 -2 M-8 -17 l4 -1 M-3 -19 h4 M4 -17 h4 M-6 14 l11 -1"/><circle r="4.8" fill="#272932"/><circle id="core" r="3.4" stroke="none"/></g></g>
+        <g id="depthGrip" style="cursor:grab;touch-action:none"><title>Drag to move the source in depth (Z)</title><rect x="-13" y="-11" width="26" height="22" rx="5" fill="#18354c" stroke="#8ddaff"/><text y="5" font-size="14" fill="white">Z</text></g><text pointer-events="none" id="incomingLabel">Incident ray</text>
+        <text pointer-events="none" id="outgoingLabel">Reflected ray</text></g>
+      </g>
+      <g id="dial" display="none" style="touch-action:none" fill="none"><circle r="39" stroke="#8ed275" stroke-width="2"/><g id="arm"><path d="M0 0 H39" stroke="#9fea6e" stroke-width="4"/><circle cx="39" r="9" fill="#9fea6e" stroke="white"/></g><circle r="40" stroke="transparent" stroke-width="22"/><text id="dialValue" y="5" text-anchor="middle" fill="white" stroke="#182018" stroke-width="3" paint-order="stroke" font-size="13"></text></g>
+    </g></svg>
+    
+    <div class="dimensions" role="group" aria-label="View dimension"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><div class="frame refraction-canvas" role="region" aria-label="Refraction workspace">
+      <svg viewBox="0 0 400 280" aria-label="Light passing between two media">
+        
+        <rect id="upperFill" x="-1000" y="-1000" width="2400" height="1140"/>
+        <rect id="lowerFill" x="-1000" y="140" width="2400" height="1140"/>
+        <path d="M-1000 140 H1400" stroke="#b9d4de"/><path id="refNormal" d="M200 25 V255" stroke="#97adbc" stroke-dasharray="5 5"/>
+        <g fill="#e6eff8" font-size="14"><text id="upperName" x="12" y="24"/><text id="lowerName" x="12" y="166"/></g>
+        <g id="refHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"><use href="#entryRay"/><use href="#exitRay"/></g><g fill="none" stroke="var(--ray-colour)" stroke-width="2"><path id="entryRay"/><path id="exitRay"/></g>
+        <path id="atomicBeam" fill="none" stroke="var(--ray-colour)" stroke-width="1.2" pointer-events="none"/><g id="refArrows" fill="var(--ray-colour)"></g><g id="refLamp" style="touch-action:none;cursor:grab"><title>Drag the light source</title><circle r="22" fill="transparent"/><use id="refHousing" href="#lampBody"/><g id="godzilla" display="none" transform="rotate(-90)" stroke="#abc6c8" stroke-width="1" stroke-linejoin="round">
+          <path fill="#34494c" d="M0 -2 L-3 -5 -8 -6 -12 -4 -16 -7 -16 -10 -19 -8 -21 -15 -24 -10 -29 -17 -30 -11 -34 -13 -34 -8 -39 -9 -40 -5 Q-47 -1 -56 -5 Q-48 3 -36 3 L-30 5 -34 11 -27 11 -22 6 -17 7 -16 12 -9 12 -13 8 -13 3 -10 2 -6 4 -3 2 -8 1 -9 -1 -5 0 0 1 -2 -1 Z"/>
+          <path d="M-19 -5 l-3 4 4 2 3 -1 M-31 -6 l-3 4 M-26 -6 l-3 4 M-13 -3 l3 -1" fill="none"/><circle cx="-7" cy="-3" r="1" fill="#eaffff"/><path d="M-5 0 L0 0" stroke="var(--ray-colour)" stroke-width="2"/>
+        </g></g>
+      </svg>
+    </div>
+    <button id="fullscreen" type="button" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="white" stroke-width="1.7"><defs><path id="cornerArrow" d="M10 10 L3 3 M3 8 V3 H8"/></defs><use href="#cornerArrow"/><use href="#cornerArrow" transform="rotate(90 12 12)"/><use href="#cornerArrow" transform="rotate(180 12 12)"/><use href="#cornerArrow" transform="rotate(270 12 12)"/></svg></button>
+    <details class="palette"><summary aria-label="Laser colour" title="Laser colour"><span class="rainbowIcon" aria-hidden="true"></span></summary><div class="picker"><div class="wheel" aria-hidden="true"></div><label>Hue<input type="range" id="hue" min="0" max="359" value="0"></label><label>Saturation<input type="range" id="sat" min="0" max="100" value="100"></label><output id="colourValue"></output></div></details></div>
+    <section class="controls" aria-label="Simulation controls">
+            <section class="refraction-label" aria-label="Refraction controls">
+        <strong>Refraction</strong><p>Drag to move. Hold the lamp, then drag around it to rotate.</p>
+        <label>Medium 1 (top)<select id="upperMedium"></select></label><label hidden id="upperCustomLabel">Custom refractive index <input type="range" id="upperIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="upperValue"></output></label>
+        <label>Medium 2 (bottom)<select id="lowerMedium"></select></label><label hidden id="lowerCustomLabel">Custom refractive index <input type="range" id="lowerIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="lowerValue"></output></label>
+        <label>Source rotation <input id="entryAngle" type="range" min="-180" max="180" step="0.1" value="140"></label>
+        <output id="refReading"></output><details><summary>Fine adjustments</summary><button type="button" id="atomicSwitch" aria-label="Switch Godzilla light source" aria-pressed="false">???</button></details>
+      </section>
+      <details id="orbitControls" hidden><summary>3D camera</summary><p>Drag empty space to orbit. Scroll or pinch to zoom.</p><button type="button" data-yaw="-15">Left</button> <button type="button" data-yaw="15">Right</button> <button type="button" data-elev="10">Up</button> <button type="button" data-elev="-10">Down</button> <button type="button" data-zoom="1.2">Closer</button> <button type="button" data-zoom="0.833333">Farther</button></details><output id="angle"></output>
+      <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
+      <label><span id="depthLabel">Source Y</span> <output id="zRead"></output><input id="sy" type="range" min="62" max="298" value="280"></label>
+      <label>Rotate source <output id="sourceAngle"></output><input id="rotation" type="range" min="-180" max="180" step="0.1" value="20"></label>
+      <label>Rotate plane mirror <output id="tiltValue"></output><input id="tilt" type="range" min="-90" max="90" value="0"></label>
+      <label><span id="mirrorAxis">Mirror Y</span><input id="mirrorY" type="range" min="36" max="324" value="180"></label>
+      <button id="secret" type="button" aria-label="Switch light source" aria-pressed="false">???</button></details><label>Mirror length<input id="mirrorLength" type="range" min="80" max="620" value="308"></label>
+      <label id="pitchControl" hidden>Source pitch <output id="pitchValue"></output><input id="pitch" type="range" min="-85" max="85" step="0.1" value="0"></label><label id="sourceHeightControl" hidden>Source height (Y) <output id="sourceLevel"></output><input id="sourceHeight" type="range" min="0" max="150" value="30"></label><label id="heightControl" hidden>Mirror height <output id="mirrorLevel"></output><input id="mirrorHeight" type="range" min="10" max="150" value="140"></label>
+      <button id="reset" type="button">Restore defaults</button>
+    </section>
+    <dialog id="tutorial" aria-labelledby="demoTitle"><h2 id="demoTitle"></h2>
+      <svg id="demoPicture" viewBox="0 0 220 85" aria-label="A hand dragging the light source"><path d="M36 18 H184" stroke="#9bd8f0" stroke-width="4"/><g class="sourceSlide"><path d="M86 61 V20 V61" stroke="#ff717c"/><path d="M82 42 L86 35 L90 42 M82 47 L86 54 L90 47" fill="none" stroke="#ffb9b9" stroke-width="2"/><rect x="80" y="55" width="12" height="18" fill="#b8c6d6"/><path d="M91 76 L84 64 Q82 60 85 60 L90 65 V50 Q92 46 94 50 V60 Q105 58 109 65 L108 75 L103 80 H94 Z" fill="#ffe2ba" stroke="#765637"/></g></svg>
+      <p id="demoText"></p><footer><button id="closeTutorial">Close</button><button id="nextTip">Next</button></footer></dialog>
+  <div id="imageSideTint" aria-hidden="true"></div><span id="imageSideLabel">IMAGE SIDE</span></main>
+  <script>
+    const slider = document.querySelector('#rotation');
+    const materials=[
+      ['Air',1.00,'#101922'],['Water',1.33,'#10334a'],['Ice',1.31,'#223d48'],
+      ['Acrylic',1.49,'#27354c'],['Crown glass',1.52,'#1a3941']
+    ];
+    const upper=document.querySelector('#upperMedium'),lower=document.querySelector('#lowerMedium');
+    const incidence=document.querySelector('#entryAngle');
+    for(const select of [upper,lower]){
+      materials.forEach(([name,index],i)=>select.add(new Option(name+' (n ≈ '+index.toFixed(2)+')',i)));
+      select.add(new Option('Custom','custom'));
+      select.addEventListener('change',drawRefraction);
+    }
+    let lampX=200-103*Math.sin(40*Math.PI/180), lampY=140-103*Math.cos(40*Math.PI/180), refRays=[];
+    function selectedMaterial(select,side){
+      const custom=select.value==='custom', control=document.getElementById(side+'Index');
+      document.getElementById(side+'CustomLabel').style.display=custom?'':'none';
+      document.getElementById(side+'CustomLabel').hidden=!custom;
+      document.getElementById(side+'Value').textContent=Number(control.value).toFixed(2);
+      return custom?['Custom',Number(control.value),'#29364a']:materials[select.value];
+    }
+    for(const side of ['upper','lower']) document.getElementById(side+'Index').addEventListener('input',drawRefraction);
+    lower.value='1';
+    function drawRefraction(){
+      const top=selectedMaterial(upper,'upper'),bottom=selectedMaterial(lower,'lower');
+      const down=lampY<140?1:-1;
+      const incident=down===1?top:bottom, transmitted=down===1?bottom:top;
+      const deg=Number(incidence.value), theta=deg*Math.PI/180;
+      const dx=Math.sin(theta),dy=-Math.cos(theta);
+      const toInterface=(140-lampY)/dy;
+      const toEdge=edge(lampX,lampY,dx,dy,400,280);
+      const hit=dy*down>1e-10 && toInterface>=0 && toInterface<=toEdge;
+      const length=hit?toInterface:toEdge;
+      const hx=lampX+dx*length,hy=lampY+dy*length;
+      const sine=incident[1]/transmitted[1]*dx;
+      const internal=Math.abs(sine)>1+1e-12;
+      const exit=internal?Math.asin(dx):Math.asin(Math.max(-1,Math.min(1,sine)));
+      const rx=Math.sin(exit),ry=(internal?-down:down)*Math.cos(exit);
+      const reach=hit?edge(hx,hy,rx,ry,400,280):0;
+      refRays=[[lampX,lampY,hx-lampX,hy-lampY],[hx,hy,reach*rx,reach*ry]];
+      for(const [i,id] of ['entryRay','exitRay'].entries()){
+        const [x,y,vx,vy]=refRays[i];
+        byId(id).setAttribute('d','M'+x+' '+y+' l'+vx+' '+vy);
+      }
+      byId('refNormal').setAttribute('d',hit?'M'+hx+' 25 V255':'');
+      byId('upperFill').setAttribute('fill',top[2]);byId('lowerFill').setAttribute('fill',bottom[2]);
+      byId('upperName').textContent='1 · '+top[0];byId('lowerName').textContent='2 · '+bottom[0];
+      byId('refLamp').setAttribute('transform','translate('+lampX+' '+lampY+') rotate('+Math.atan2(dx,-dy)*180/Math.PI+')');
+      refDial.setAttribute('transform','translate('+lampX+' '+lampY+')');
+      refDial.querySelector('.refArm').setAttribute('transform','rotate('+(deg-90)+')');
+      refDial.querySelector('text').textContent=deg.toFixed(1)+'°';
+      byId('refReading').textContent=hit?'Incidence '+(Math.asin(Math.abs(dx))*180/Math.PI).toFixed(1)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°'):'Ray leaves the viewing area before reaching the boundary';
+      if(motion.matches && document.querySelector('main').dataset.topic==='refraction') animate(0);
+    }
+    document.querySelector('#atomicSwitch').onclick=e=>{
+      const active=e.currentTarget.getAttribute('aria-pressed')!=='true';
+      e.currentTarget.setAttribute('aria-pressed',String(active));
+      document.querySelector('#godzilla').setAttribute('display',active?'inline':'none');
+      document.querySelector('#refHousing').setAttribute('display',active?'none':'inline');
+      if(!active)document.querySelector('#atomicBeam').setAttribute('d','');
+      drawRefraction();
+    };
+    const refLamp=document.querySelector('#refLamp');
+    function lampPoint(e){
+      return new DOMPoint(e.clientX,e.clientY).matrixTransform(refLamp.ownerSVGElement.getScreenCTM().inverse());
+    }
+    const refDial=document.querySelector('#dial').cloneNode(true);
+    refDial.removeAttribute('id');
+    refDial.querySelector('#arm').classList.add('refArm');
+    refDial.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'));
+    refLamp.after(refDial);
+    const refStage=refLamp.ownerSVGElement;
+    let refDrag,refHold;
+    function endRefDrag(){
+      clearTimeout(refHold);
+      refDrag=null;
+    }
+    refStage.onpointerdown=e=>{
+      if(!e.isPrimary || refDrag)return;
+      const rotating=refDial.contains(e.target);
+      if(!rotating) refDial.setAttribute('display','none');
+      if(!rotating && !refLamp.contains(e.target))return;
+      e.preventDefault();
+      refDrag={id:e.pointerId,start:lampPoint(e),x:lampX,y:lampY,rotating,moved:false};
+      refStage.setPointerCapture(e.pointerId);
+      if(!rotating)refHold=setTimeout(()=>{
+        refDrag.rotating=true;
+        refDial.setAttribute('display','inline');
+      },380);
+    };
+    refStage.onpointermove=e=>{
+      if(refDrag?.id!==e.pointerId)return;
+      const p=lampPoint(e);
+      if(refDrag.rotating){
+        if(Math.hypot(p.x-lampX,p.y-lampY)<12)return;
+        incidence.value=Math.atan2(p.x-lampX,lampY-p.y)*180/Math.PI;
+      }else{
+        const dx=p.x-refDrag.start.x,dy=p.y-refDrag.start.y;
+        if(!refDrag.moved && Math.hypot(dx,dy)<4)return;
+        clearTimeout(refHold);
+        refDrag.moved=true;
+        lampX=Math.max(24,Math.min(376,refDrag.x+dx));
+        lampY=Math.max(24,Math.min(256,refDrag.y+dy));
+      }
+      drawRefraction();
+    };
+    refStage.onpointerup=refStage.onpointercancel=refStage.onlostpointercapture=endRefDrag;
+    incidence.addEventListener('input',drawRefraction);
+    const menu=document.querySelector('.topic-menu');
+
+    menu.querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>{
+      const topic=button.dataset.topic;
+
+
+      menu.closest('main').dataset.topic=topic;
+      menu.querySelectorAll('button').forEach(option=>option.setAttribute('aria-pressed',String(option===button)));
+      draw();
+      menu.open=false;
+      menu.querySelector('summary').focus();
+    }));
+    const simulation = document.querySelector('main');
+    const lessons = [
+      ['Move the source','Drag the light source with one finger. Watch where the beam hits the mirror as you move it sideways.'],
+      ['Adjust the mirror','Drag the mirror up or down. Change Mirror length in the panel to catch a beam that just misses its edge.'],
+      ['Rotate an object','Hold the source or mirror until the green handle appears. Drag around the circle to change its angle.'],
+      ['Move the camera','In 3D, drag empty space to orbit around or above the apparatus. In 2D, drag to pan. Pinch or scroll to zoom. In 2D, twist two fingers or Shift-drag to rotate.'],
+      ['Explore the controls','Open the rainbow wheel to change the laser colour. The four-arrow button enters or exits full screen. Restore defaults returns the setup to its starting position.']
+    ];
+    const tutorial=document.querySelector('#tutorial');
+    let lesson=0;
+    const picture=document.querySelector('#demoPicture');
+    const hand='<path fill="#ffe2ba" stroke="#765637" d="M1 18 L-6 7 Q-7 4 -4 4 L0 8 V-6 Q2 -10 4 -6 V2 Q14 0 16 7 L14 17 L10 21 H4 Z"/>';
+    const mirror='<path d="M45 25 H175" stroke="#9bd8f0" stroke-width="4"/>';
+    const lampDemo='<path d="M82 69 L110 27 L138 69" fill="none" stroke="#ff717c" stroke-width="2"/><rect x="76" y="62" width="12" height="14" fill="#b8c6d6"/>';
+    const demos=[
+      picture.innerHTML,
+      '<g class="demoMirror">'+mirror+'<g transform="translate(133 25)">'+hand+'</g></g><path d="M60 70 H160" stroke="#627182" stroke-dasharray="3 4"/>',
+      '<circle cx="110" cy="43" r="28" fill="none" stroke="#8ed275"/><g class="demoRotate"><path d="M110 43 H138" stroke="#9fea6e" stroke-width="4"/><circle cx="138" cy="43" r="6" fill="#9fea6e"/><g transform="translate(140 48)">'+hand+'</g></g>',
+      '<svg x="40" y="6" width="140" height="73" viewBox="40 6 140 73"><g class="demoCamera">'+mirror+lampDemo+'</g></svg><rect x="40" y="6" width="140" height="73" fill="none" stroke="#438dff"/><g class="demoMove"><g transform="translate(60 50)">'+hand+'</g></g>',
+      '<g class="demoColour"><path d="M58 69 L110 27 L162 69" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="184" cy="58" r="9" fill="none" stroke="currentColor" stroke-width="5"/></g>'+mirror+'<g transform="translate(187 65)">'+hand+'</g>'
+    ];
+    function showLesson(){
+      if(simulation.dataset.topic==='refraction'){
+        document.querySelector('#demoTitle').textContent='Refraction from air into water';
+        document.querySelector('#demoText').textContent='Follow the beam into water. It bends towards the dashed normal. Drag the lamp to move it, or hold it and turn the ring to aim.';
+        picture.setAttribute('aria-label','An incident ray bends towards the normal as it enters water.');
+        picture.innerHTML='<rect y="40" width="220" height="45" fill="#16435a"/><path d="M0 40 H220" stroke="#a9d3df"/><path d="M110 2 V83" stroke="#abbaca" stroke-dasharray="4 3"/><path class="tutorialRay" pathLength="1" d="M65 5 L110 40 L140 81" fill="none" stroke="#ff8187" stroke-width="3"/>';
+        document.querySelector('#nextTip').textContent='Done';
+        return;
+      }
+      document.querySelector('#demoTitle').textContent=lessons[lesson][0];
+      document.querySelector('#demoText').textContent=lessons[lesson][1];
+      picture.innerHTML=demos[lesson]; picture.setAttribute('aria-label',lessons[lesson][0]+' demonstration');
+      document.querySelector('#nextTip').textContent=lesson===lessons.length-1?'Done':'Next';
+    }
+    document.querySelector('#openTutorial').onclick=()=>{lesson=0;showLesson();tutorial.showModal()};
+    document.querySelector('#closeTutorial').onclick=()=>tutorial.close();
+    document.querySelector('#nextTip').onclick=()=>{if(simulation.dataset.topic==='refraction' || ++lesson===lessons.length)tutorial.close();else showLesson()};
+    const fullButton = document.querySelector('#fullscreen');
+    function syncFullscreen() {
+      const expanded = Boolean(document.fullscreenElement || simulation.classList.contains('expanded'));
+      fullButton.title = expanded ? 'Exit full screen' : 'Full screen';
+      fullButton.setAttribute('aria-label',fullButton.title);
+      document.querySelector('#cornerArrow').setAttribute('d',expanded?'M3 3 L10 10 M5 10 H10 V5':'M10 10 L3 3 M3 8 V3 H8');
+    }
+    fullButton.onclick = async () => {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (simulation.classList.contains('expanded')) simulation.classList.remove('expanded');
+      else {
+        try { await simulation.requestFullscreen(); }
+        catch { simulation.classList.add('expanded'); }
+      }
+      syncFullscreen();
+    };
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { simulation.classList.remove('expanded'); syncFullscreen(); }
+    });
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    // Two-degree divisions span 1 mm of arc at the nominal 640 CSS pixel width.
+    const radius = (96 / 25.4) / (2 * Math.PI / 180);
+    const meter = document.querySelector('#meter');
+    for (let angle = -90; angle <= 90; angle++) {
+      if (angle % 2 !== 0 && angle % 5 !== 0) continue;
+      const rad = angle * Math.PI / 180;
+      const point = r => [320 + r * Math.sin(rad), 56 + r * Math.cos(rad)];
+      const tick = document.createElementNS(meter.namespaceURI, 'path');
+      tick.setAttribute('d', 'M' + point(radius) + ' L' + point(radius - (angle % 10 === 0 ? 8 : 4)));
+      tick.setAttribute('stroke', '#8595a7');
+      meter.append(tick);
+      if (angle % 10 === 0) {
+        const label = document.createElementNS(meter.namespaceURI, 'text');
+        const [x, y] = point(radius + 12);
+        label.setAttribute('x', x);
+        label.setAttribute('y', y + (Math.abs(angle) === 90 ? -6 : 3));
+        label.textContent = Math.abs(angle) + '°';
+        meter.append(label);
+      }
+    }
+    const layer = document.querySelector('#arrows');
+    const makeArrows = layer => Array.from({length: 2}, () => Array.from({length: 3}, () => {
+      const arrow = document.createElementNS(layer.namespaceURI, 'path');
+      arrow.setAttribute('d', 'M6 0 L-5 -4 L-3 0 L-5 4 Z');
+      layer.append(arrow);
+      return arrow;
+    }));
+    const arrows=makeArrows(layer), refArrows=makeArrows(document.querySelector('#refArrows'));
+    const imageArrows=makeArrows(document.querySelector('#imageArrows'));
+    let imageRays=[], rays = [];
+    let frame;
+    const glowMean=.60, glowAmplitude=.38;
+    document.querySelector('main').style.setProperty('--ray-glow-peak',glowMean+glowAmplitude);
+    function animate(time) {
+      const showRefraction=document.querySelector('main').dataset.topic==='refraction';
+      if ((showRefraction?byId('atomicSwitch'):byId('secret')).getAttribute('aria-pressed') === 'true') {
+        const phase = motion.matches ? 0 : time * .005;
+        const strands = [];
+        for (const [x,y,dx,dy] of (showRefraction?refRays:rays)) {
+          const length = Math.hypot(dx,dy);
+          if (length < 1) continue;
+          const steps = Math.max(2,Math.ceil(length/5));
+          for (let k=0;k<=steps;k++) {
+            const t=k/steps, s=t*length;
+            const bend=(showRefraction?.4:1)*Math.sin(Math.PI*t)*(2.5*Math.sin(s*.24-phase)+1.1*Math.sin(s*.69+phase*1.6));
+            strands.push((k?'L':'M')+(x+dx*t-dy*bend/length).toFixed(2)+' '+(y+dy*t+dx*bend/length).toFixed(2));
+          }
+        }
+        byId(showRefraction?'atomicBeam':'filament').setAttribute('d',strands.join(' '));
+      }
+      function moveArrows(segments,markers){ segments.forEach(([x, y, dx, dy], rayIndex) => {
+        markers[rayIndex].forEach((arrow, index) => {
+          const age = ((motion.matches ? 500 : time) + index * 1000) % 3000;
+          const fraction = age / 3000;
+          arrow.setAttribute('opacity', Math.hypot(dx,dy)<0.001?0:Math.min(1, age / 100, (3000 - age) / 100));
+          arrow.setAttribute('transform', `translate(${x + dx * fraction} ${y + dy * fraction}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`);
+        });
+      });
+      }
+      moveArrows(showRefraction?refRays:rays,showRefraction?refArrows:arrows);
+      if(!showRefraction && spatial)moveArrows(imageRays,imageArrows);
+      const glow = motion.matches ? 0.65 : glowMean - glowAmplitude * Math.cos(time * Math.PI / 2100);
+      document.querySelector(showRefraction?'#refHalo':'#halo').setAttribute('opacity', glow);
+      byId('imageHalo').setAttribute('opacity',glow);
+      if (!motion.matches) frame = requestAnimationFrame(animate);
+    }
+    const byId = id => document.getElementById(id);
+    drawRefraction();
+    function edge(x, y, dx, dy, width=640, height=360) {
+      const horizontal = dx > 0 ? (width-x)/dx : dx < 0 ? -x/dx : Infinity;
+      const vertical = dy > 0 ? (height-y)/dy : dy < 0 ? -y/dy : Infinity;
+      return Math.min(horizontal, vertical);
+    }
+    let spatial=false;
+    let yaw=20, cameraElevation=35, verticalScale, floorProjection;
+    function updateProjection(){
+      const a=yaw*Math.PI/180,b=cameraElevation*Math.PI/180;
+      const c=Math.cos(a),s=Math.sin(a),h=Math.sin(b);
+      verticalScale=Math.cos(b);
+      floorProjection=new DOMMatrix().translate(320,180)
+        .multiply(new DOMMatrix([c,s*h,-s,c*h,0,0])).translate(-320,-180);
+    }
+    updateProjection();
+    function orbit(horizontal,vertical){
+      yaw=(yaw+horizontal)%360;
+      const next=Math.max(-85,Math.min(85,cameraElevation+vertical));
+      // At exactly floor level the floor projection cannot be inverted for picking.
+      cameraElevation=Math.abs(next)<1?(vertical<0?-1:1):next;
+      updateProjection();
+      draw();
+    }
+    const planeMatrix=()=>spatial?floorProjection:new DOMMatrix();
+    function elevation(z=+byId('mirrorHeight').value){
+
+      return new DOMPoint(0,-z*verticalScale,0,0).matrixTransform(floorProjection.inverse());
+    }
+    function switchView(value){
+      if(value===spatial)return;
+      for(const id of [drag?.id,...fingers.keys()]){
+        if(id!==undefined && svg.hasPointerCapture(id))svg.releasePointerCapture(id);
+      }
+      clearTimeout(holdTimer);
+      drag=null;
+      fingers.clear();
+      selected=null;
+      viewCamera[Number(spatial)]=camera;
+      camera=viewCamera[Number(value)] || initialCamera();
+      spatial=value; byId('orbitControls').hidden=!value;
+      byId('view2').setAttribute('aria-pressed',String(!value));
+      byId('view3').setAttribute('aria-pressed',String(value));
+      byId('pitchControl').hidden=!value; byId('heightControl').hidden=!value; byId('sourceHeightControl').hidden=!value;
+      draw();
+    }
+    byId('view2').onclick=()=>switchView(false);
+    byId('view3').onclick=()=>switchView(true);
+    // Build armour from adjoining polygon rings in emitter-local coordinates.
+    // Forward is the palm normal; the centre of the emitter face is the ray origin.
+    const gloveFaces=[];
+    function armour(rings,colour,segments=8,axis='forward'){
+      const vertices=rings.map(([cx,cy,cz,rx,ry])=>Array.from({length:segments},(_,i)=>{
+        const t=2*Math.PI*i/segments;
+        return [cx+rx*Math.cos(t),cy+(axis==='forward'?ry*Math.sin(t):0),cz+(axis==='forward'?0:ry*Math.sin(t))];
+      }));
+      function face(points,fill){gloveFaces.push({points,fill});}
+      face(vertices[0],colour);
+      for(let j=1;j<vertices.length;j++)for(let i=0;i<segments;i++){
+        const k=(i+1)%segments;
+        face([vertices[j-1][i],vertices[j-1][k],vertices[j][k],vertices[j][i]],colour);
+      }
+      face(vertices.at(-1),colour);
+    }
+    armour([[0,-5,-30,8,7],[0,-4,-24,10,9],[0,-2,-14,7,7],[0,0,-8,12,11],[0,0,-3,11,10]],'#a82f32');
+    armour([[0,-4,-24,10.2,9.2],[0,-3,-21,9.5,8.6]],'#d79a49');
+    for(const [x,h] of [[-8,16],[-3,21],[2,23],[7,19],[11,10]]){
+      armour([[x,5,-6,2.7,3],[x,11,-6,2.8,3],[x*1.08,h,-4,2,2.2],[x*1.08,h+1,-2,1.4,1.5]],'#b84439',6,'up');
+    }
+    armour([[0,0,-3.2,7,7],[0,0,-1,6.5,6.5]],'#e8b664',12);
+    armour([[0,0,-1.1,4.6,4.6],[0,0,0,4.4,4.4]],'core',16);
+    // Source-space vertices are fixed: right, up and forward (along the beam).
+    const rear=[[-9,-5,-24],[9,-5,-24],[9,5,-24],[-9,5,-24]];
+    const front=rear.map(([r,u])=>[r,u,0]);
+    const lampFaces=[{points:rear,fill:'#667787'},
+      ...rear.map((v,i)=>({points:[v,rear[(i+1)%4],front[(i+1)%4],front[i]],fill:['#657588','#99a9b9','#b8c6d6','#8292a3'][i]})),
+      {points:front,fill:'#fff0b8',emitter:true}];
+    function renderSource(faces3D,dx,dy,pitch,inverseYaw,group,handedness=1){
+      const cs=Math.cos(pitch),sn=Math.sin(pitch);
+      function project([r,u,f]){
+        r*=handedness;
+        const forward=f*cs-u*sn;
+        const x=-dy*r+dx*forward,y=dx*r+dy*forward,z=u*cs+f*sn;
+        const lift=elevation(z);
+        const p=new DOMPoint(x+lift.x,y+lift.y,0,0).matrixTransform(inverseYaw);
+        return {x:p.x,y:p.y,depth:verticalScale*(-floorProjection.c*x+floorProjection.a*y)+Math.sin(cameraElevation*Math.PI/180)*z};
+      }
+            const facing=verticalScale*(-floorProjection.c*dx+floorProjection.a*dy)*cs+
+        Math.sin(cameraElevation*Math.PI/180)*sn;
+      const faces=faces3D.map(({points,fill,emitter})=>{
+        const pts=points.map(project);
+        return {pts,fill,visible:!(emitter||fill==='core')||facing>0,key:pts.reduce((sum,p)=>sum+p.depth,0)/pts.length};
+      }).sort((a,b)=>a.key-b.key);
+      faces.forEach(({pts,fill,visible},i)=>{
+        const path=group.children[i]||group.appendChild(document.createElementNS(group.namespaceURI,'path'));
+        path.style.display=visible?'':'none';
+        const colour=fill==='core'?'var(--beam-colour,#ff6666)':fill;
+        path.setAttribute('d','M'+pts.map(p=>p.x.toFixed(2)+' '+p.y.toFixed(2)).join(' L')+' Z');
+        path.setAttribute('fill',colour);
+        path.setAttribute('stroke',fill==='core'?colour:faces3D===lampFaces?'#51606e':'#652b31');
+        path.setAttribute('stroke-width','.38');
+        path.style.filter=fill==='core'?'drop-shadow(0 0 1px var(--beam-colour))':'';
+      });
+    }
+    function draw() {
+      const x = +byId('sx').value, y = +byId('sy').value;
+      const degrees = +slider.value, tilt = +byId('tilt').value;
+      const rad = Math.PI / 180;
+      const dx = Math.sin(degrees*rad), dy = -Math.cos(degrees*rad);
+      const nx = -Math.sin(tilt*rad), ny = Math.cos(tilt*rad);
+      const dot = dx*nx + dy*ny;
+      const mirrorY = +byId('mirrorY').value;
+      const halfLength = +byId('mirrorLength').value / 2;
+      byId('mirror').setAttribute('d','M'+(320-halfLength)+' 180 H'+(320+halfLength));
+      const left=[320-halfLength*ny,mirrorY+halfLength*nx];
+      const right=[320+halfLength*ny,mirrorY-halfLength*nx];
+      const level=spatial?+byId('sourceHeight').value:0, ceiling=+byId('mirrorHeight').value;
+      const pitch=spatial?+byId('pitch').value*rad:0;
+      const slope=Math.tan(pitch);
+      byId('pitchValue').textContent=(pitch/rad).toFixed(1)+'°';
+      const offset=elevation(spatial?level:0);
+      byId('opticalPlane').setAttribute('transform','translate('+offset.x+' '+offset.y+')');
+      byId('sourceLevel').textContent=level; byId('mirrorLevel').textContent=ceiling;
+      byId('xRead').textContent=x; byId('zRead').textContent=y;
+      byId('mirrorAxis').textContent=spatial?'Mirror depth (Z)':'Mirror Y';
+      byId('depthLabel').textContent=spatial?'Source depth (Z)':'Source Y';
+      const palm=byId('gauntlet');
+      const localRotation=new DOMMatrix().rotate(-degrees);
+      const glove=byId('secret').getAttribute('aria-pressed')==='true';
+      palm.style.display=spatial?'none':'';
+      byId('standardSource').style.display=spatial?'none':'';
+      const mesh=byId('palmSides'), housingMesh=byId('sourceDepth');
+      mesh.style.display=spatial&&glove?'':'none';
+      housingMesh.style.display=spatial&&!glove?'':'none';
+      if(spatial)renderSource(glove?gloveFaces:lampFaces,dx,dy,pitch,localRotation,glove?mesh:housingMesh);
+      byId('depthGrip').setAttribute('display',spatial?'inline':'none');
+      byId('depthGrip').setAttribute('transform','translate('+(x+30)+' '+(y+28)+')');
+      const up=elevation();
+      byId('mirrorFace').setAttribute('d',spatial?'M'+left+' L'+right+' l'+up.x+' '+up.y+' L'+(left[0]+up.x)+' '+(left[1]+up.y)+' Z':'');
+      byId('sourceAngle').textContent = degrees.toFixed(1)+'°';
+      byId('topGrip').setAttribute('d',spatial?'M'+(left[0]+up.x)+' '+(left[1]+up.y)+' L'+(right[0]+up.x)+' '+(right[1]+up.y):'');
+      const halfThickness = spatial ? 0 : Number(byId('mirror').getAttribute('stroke-width')) / 2;
+      const normalOffset = (x-320)*nx + (y-mirrorY)*ny;
+      const along = (x-320)*ny - (y-mirrorY)*nx;
+      const inside = level<=ceiling && Math.abs(normalOffset)<=halfThickness+1e-7 && Math.abs(along)<=halfLength;
+      const distance = Math.abs(dot)>1e-9 ? (-Math.sign(dot)*halfThickness-normalOffset)/dot : Infinity;
+      const contactHeight=level+distance*slope;
+      const floorLimit=slope<0 ? -level/slope : Infinity;
+      const hit = contactHeight>=-1e-6 && contactHeight<=ceiling+1e-6 && !inside && distance >= 0 && Number.isFinite(distance) &&
+        distance <= edge(x,y,dx,dy) &&
+        Math.abs((x+distance*dx-320)*ny - (y+distance*dy-mirrorY)*nx) <= halfLength+1e-6;
+      const length = inside ? 0 : hit ? distance : Math.min(floorLimit,edge(x,y,dx,dy));
+      const hx = x+dx*length, hy = y+dy*length;
+      byId('mirror').setAttribute('transform', 'translate(0 '+(mirrorY-180)+') rotate('+tilt+' 320 180)');
+      byId('tiltValue').textContent = tilt+'°';
+      byId('incident').setAttribute('d', 'M'+x+' '+y+' L'+hx+' '+hy);
+      byId('lamp').setAttribute('transform','translate('+x+' '+y+') rotate('+degrees+')');
+      rays = [[x,y,dx*length,dy*length]];
+      byId('guide').style.display = hit ? '' : 'none';
+      byId('outgoingLabel').style.display = hit ? '' : 'none';
+      arrows[1].forEach(arrow => arrow.style.display = hit ? '' : 'none');
+      byId('reflected').setAttribute('d','');
+      function label(id, px, py) {
+        byId(id).setAttribute('x', Math.max(52,Math.min(588,px)));
+        byId(id).setAttribute('y', Math.max(18,Math.min(350,py)));
+      }
+      label('incomingLabel',x+dx*length*.35-48,y+dy*length*.35);
+      if (hit) {
+        const rx = dx-2*dot*nx, ry = dy-2*dot*ny;
+        const reach = Math.min(edge(hx,hy,rx,ry),slope<0 ? Math.max(0,-contactHeight/slope) : Infinity);
+        rays.push([hx,hy,rx*reach,ry*reach]);
+        byId('reflected').setAttribute('d','M'+hx+' '+hy+' l'+rx*reach+' '+ry*reach);
+        byId('guide').setAttribute('transform','translate('+hx+' '+hy+') rotate('+(tilt+(dot>0?180:0))+') scale(.97) translate(-320 -56)');
+        label('outgoingLabel',hx+rx*reach*.62+48,hy+ry*reach*.62);
+        const angle = cosine => (Math.acos(Math.min(1,Math.abs(cosine)*Math.cos(pitch)))/rad).toFixed(1);
+        byId('angle').textContent = 'Incidence i = '+angle(dot)+'° · Reflection r = '+angle(rx*nx+ry*ny)+'°';
+      } else {
+        byId('angle').textContent = inside ? 'Move the source outside the mirror' : contactHeight>ceiling && distance>0 ? 'Beam passes above the mirror' : floorLimit<distance && distance>0 ? 'Beam reaches the floor before the mirror' : 'Beam misses the mirror';
+      }
+      const eyeNormal=-floorProjection.c*nx+floorProjection.a*ny;
+      const imageSide=spatial && eyeNormal*normalOffset < -1e-7;
+      simulation.classList.toggle('image-side',imageSide);
+      byId('imageOutline').setAttribute('display',imageSide?'inline':'none');
+      byId('mirrorScene').setAttribute('display',spatial&&!imageSide?'inline':'none');
+      if(spatial){
+        // Reflect floor coordinates across the vertical mirror plane; height is unchanged.
+        function imagePoint(px,py,height){
+          const distance=(px-320)*nx+(py-mirrorY)*ny, lift=elevation(height);
+          return [px-2*distance*nx+lift.x,py-2*distance*ny+lift.y];
+        }
+        const [ix,iy]=imagePoint(x,y,level);
+        byId('imageSource').setAttribute('transform','translate('+ix+' '+iy+')');
+        byId('imageOutline').setAttribute('transform',byId('imageSource').getAttribute('transform'));
+        const fx=dx-2*dot*nx,fy=dy-2*dot*ny;
+        const housing=byId('imageHousing'),hand=byId('imageGlove');
+        housing.style.display=glove?'none':'';
+        hand.style.display=glove?'':'none';
+        hand.style.setProperty('--beam-colour','var(--ray-colour)');
+        renderSource(glove?gloveFaces:lampFaces,fx,fy,pitch,new DOMMatrix(),glove?hand:housing,-1);
+        let height=level;
+        imageRays=[];
+        // At the rim, a mirrored outgoing segment looks like a transmitted beam.
+        const atTop=hit && Math.abs(contactHeight-ceiling)<1e-6;
+        const visibleImageRays=inside || (!hit && level>=ceiling && slope>=0)?[]:atTop?rays.slice(0,1):rays;
+        imageArrows.forEach((row,index)=>row.forEach(el=>el.style.display=index<visibleImageRays.length?'':'none'));
+        byId('imageBeam').setAttribute('d',visibleImageRays.map(([ax,ay,vx,vy])=>{
+          const start=imagePoint(ax,ay,height);
+          height+=Math.hypot(vx,vy)*slope;
+          const end=imagePoint(ax+vx,ay+vy,height);
+          imageRays.push([...start,end[0]-start[0],end[1]-start[1]]);
+          return 'M'+start+' L'+end;
+        }).join(' '));
+        byId('imageHalo').setAttribute('d',byId('imageBeam').getAttribute('d'));
+      }      updateDial();
+      applyCamera();
+      const segments=rays.map(([ax,ay,vx,vy])=>'M'+ax+' '+ay+' l'+vx+' '+vy);
+      byId('floorTrace').setAttribute('d',spatial?segments.join(' '):'');
+      let travelled=0;
+      const foot=byId('sourceFoot');
+      foot.setAttribute('display',spatial?'inline':'none');
+      foot.setAttribute('cx',x);
+      foot.setAttribute('cy',y);
+      const guides=['M'+x+' '+y+' l'+offset.x+' '+offset.y];
+      for(let i=0;i<rays.length;i++){
+        const [ax,ay,vx,vy]=rays[i];
+        const startLift=elevation(spatial?travelled*slope:0);
+        travelled+=Math.hypot(vx,vy);
+        const endLift=elevation(spatial?travelled*slope:0);
+        const a=ax+startLift.x,b=ay+startLift.y,c=ax+vx+endLift.x,d=ay+vy+endLift.y;
+        rays[i]=[a,b,c-a,d-b];
+        byId(i?'reflected':'incident').setAttribute('d','M'+a+' '+b+' L'+c+' '+d);
+        guides.push('M'+(ax+vx)+' '+(ay+vy)+' L'+(c+offset.x)+' '+(d+offset.y));
+        label(i?'outgoingLabel':'incomingLabel',(a+c)/2+(i?48:-48),(b+d)/2);
+        if(i===0 && hit){
+          const facing=dot>0?-1:1;
+          let tx=ny*facing, ty=-nx*facing;
+          if(spatial && Math.abs(pitch)>1e-9){
+            // The scale lies in the plane containing the ray and the surface normal.
+            const parallel=dx*ny-dy*nx;
+            const magnitude=Math.hypot(parallel,slope);
+            const sign=parallel<0?-facing:facing;
+            const lift=elevation(sign*slope/magnitude);
+            tx=ny*sign*parallel/magnitude+lift.x;
+            ty=-nx*sign*parallel/magnitude+lift.y;
+          }
+          byId('guide').setAttribute('transform','matrix('+[tx,ty,nx*facing,ny*facing,c,d].join(' ')+') scale(.97) translate(-320 -56)');
+        }
+      }
+
+      byId('heightEdges').setAttribute('d',spatial?guides.join(' '):'');
+      cancelAnimationFrame(frame);
+      animate(performance.now());
+    }
+    document.querySelectorAll('input:not(.refraction-label input)').forEach(input => input.addEventListener('input',draw));
+    byId('reset').addEventListener('click', () => {
+      yaw=20;cameraElevation=35;updateProjection();viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=0; byId('sat').value=100; paint(); selected = null;
+      for (const input of document.querySelectorAll('.controls input:not(.refraction-label input)')) input.value = input.defaultValue;
+      draw();
+    });
+    const lamp = byId('lamp');
+    const svg = lamp.ownerSVGElement;
+    const screenPoint = event => new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    const pointer = event => screenPoint(event).matrixTransform(camera.multiply(planeMatrix()).inverse());
+    const dial = byId('dial');
+    let selected = null, drag, holdTimer;
+    function centre(target) {
+      return target === 'lamp' ? [+byId('sx').value,+byId('sy').value] : [320,+byId('mirrorY').value];
+    }
+    function updateDial() {
+      const hit = byId('mirrorTouch');
+      hit.setAttribute('d',byId('mirror').getAttribute('d'));
+      hit.setAttribute('transform',byId('mirror').getAttribute('transform'));
+      dial.setAttribute('display',selected ? 'inline' : 'none');
+      if (!selected) return;
+      const [baseX,baseY] = centre(selected); const offset=elevation(spatial && selected==='lamp'?+byId('sourceHeight').value:0); const x=baseX+offset.x,y=baseY+offset.y;
+      const source = selected === 'lamp';
+      const angle = +(source ? slider : byId('tilt')).value;
+      dial.setAttribute('transform','translate('+x+' '+y+')');
+      byId('arm').setAttribute('transform','rotate('+(angle-(source?90:0))+')');
+      byId('dialValue').textContent=angle.toFixed(source?1:0)+'°';
+    }
+    svg.addEventListener('pointerdown', event => {
+      if (drag || fingers.size) return;
+      const rotating = dial.contains(event.target);
+      const target = rotating ? selected : byId('depthGrip').contains(event.target) ? 'depth' : lamp.contains(event.target) ? 'lamp' : event.target.id==='topGrip' ? 'height' : event.target.id==='mirrorTouch' ? 'mirror' : null;
+      if (!rotating) selected=null;
+      updateDial();
+      if (!target) return;
+      event.preventDefault();
+      const p=pointer(event);
+      drag={id:event.pointerId,target,p,origin:centre(target),rotating,depth:+byId('sy').value,level:+byId(target==="height"?"mirrorHeight":"sourceHeight").value};
+      svg.setPointerCapture(event.pointerId);
+      if (!rotating && target!=="height" && target!=="depth") holdTimer=setTimeout(()=>{
+        if (!drag) return;
+        selected=target; drag.rotating=true; updateDial();
+      },380);
+    });
+    svg.addEventListener('pointermove',event=>{
+      if (drag?.id!==event.pointerId) return;
+      const p=pointer(event), [x,y]=drag.origin;
+      const dx=p.x-drag.p.x, dy=p.y-drag.p.y;
+      if (drag.rotating) {
+        if (Math.hypot(p.x-x,p.y-y)<12) return;
+        const source=drag.target==='lamp';
+        const offset=elevation(spatial && source?+byId('sourceHeight').value:0); let angle=Math.atan2(p.y-y-offset.y,p.x-x-offset.x)*180/Math.PI+(source?90:0);
+        if(angle>180) angle-=360;
+        (source?slider:byId('tilt')).value=angle;
+      } else {
+        if(!drag.moved && Math.hypot(dx,dy)<4) return;
+        drag.moved=true; clearTimeout(holdTimer);
+        if(spatial && drag.target==='depth'){
+          const direction=new DOMPoint(0,1,0,0).matrixTransform(floorProjection);
+          const movement=new DOMPoint(dx,dy,0,0).matrixTransform(floorProjection);
+          byId('sy').value=drag.depth+(movement.x*direction.x+movement.y*direction.y)/(direction.x**2+direction.y**2);
+          draw(); return;
+        }
+        if(spatial && (drag.target==='lamp'||drag.target==='height')){
+          const movement=new DOMPoint(dx,dy,0,0).matrixTransform(floorProjection);
+          if(drag.target==='height') byId('mirrorHeight').value=drag.level-movement.y/verticalScale;
+          else {
+            const sideways=Math.abs(floorProjection.a)>=Math.abs(floorProjection.c);
+            const delta=movement.x/(sideways?floorProjection.a:floorProjection.c);
+            const floorX=sideways?delta:0;
+            if(!sideways)byId('sy').value=y+delta;
+            byId('sx').value=x+floorX;
+            byId('sourceHeight').value=drag.level+((sideways?floorProjection.b:floorProjection.d)*delta-movement.y)/verticalScale;
+          }
+          draw(); return;
+        }
+        if(drag.target==='lamp') byId('sx').value=x+dx;
+        byId(drag.target==='lamp'?'sy':'mirrorY').value=y+dy;
+      }
+      draw();
+    });
+
+    const world=byId('world'), fingers=new Map();
+    const minZoom=1.23;
+    function initialCamera(){return new DOMMatrix().translate(324,90).scale(minZoom).translate(-320,-180);}
+    const viewCamera=[null,null];
+    let camera=initialCamera(); applyCamera(); new ResizeObserver(applyCamera).observe(svg);
+    function setGlove(active){
+      byId('filament').setAttribute('display',active?'inline':'none');
+      byId("gauntlet").setAttribute("display",active?"inline":"none");
+      byId("standardSource").setAttribute("display",active?"none":"inline");
+      byId("secret").setAttribute("aria-pressed",String(active));
+      draw();
+    }
+    byId("secret").onclick=()=>setGlove(byId("secret").getAttribute("aria-pressed")!=="true");
+    function applyCamera(){
+      const box=svg.getBoundingClientRect();
+      if(!box.width||!box.height)return;
+      const inv=svg.getScreenCTM().inverse();
+      const lo=new DOMPoint(box.left+5,box.top+5).matrixTransform(inv);
+      const hi=new DOMPoint(box.right-5,box.bottom-5).matrixTransform(inv);
+      const points=[];
+      for(const [id,angle] of [['lamp',+slider.value],['mirror',+byId('tilt').value]]){
+        const [x,y]=centre(id), length=+byId('mirrorLength').value/2;
+        const base=camera.multiply(planeMatrix()); const lift=elevation(spatial && id==='lamp'?+byId('sourceHeight').value:0); const transform=base.translate(x+lift.x,y+lift.y).rotate(angle);
+        const bounds=id==='lamp'?[-18,18,-28,26]:[-length,length,-3,3];
+        for(const px of bounds.slice(0,2))for(const py of bounds.slice(2)){const corner=new DOMPoint(px,py).matrixTransform(transform);points.push(corner);if(spatial && id==="mirror"){const up=elevation().matrixTransform(base);points.push(new DOMPoint(corner.x+up.x,corner.y+up.y));}}
+      }
+      const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+      const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+      const fit=Math.min(1,(hi.x-lo.x)/(right-left),(hi.y-lo.y)/(bottom-top));
+      const tx=Math.max(lo.x-left*fit,Math.min(0,hi.x-right*fit));
+      const ty=Math.max(lo.y-top*fit,Math.min(0,hi.y-bottom*fit));
+      camera=new DOMMatrix().translate(tx,ty).scale(fit).multiply(camera);
+      world.setAttribute('transform',camera.multiply(planeMatrix()).toString().replace(/,/g,' '));
+    }
+    function transformView(from,to,angle,ratio){
+      const scale=Math.hypot(camera.a,camera.b);
+      ratio=Math.min(6,Math.max(minZoom,scale*ratio))/scale;
+      camera=new DOMMatrix().translate(to.x,to.y).rotate(angle).scale(ratio).translate(-from.x,-from.y).multiply(camera);
+      applyCamera();
+    }
+    svg.addEventListener('pointerdown',e=>{
+      if(drag || fingers.size>=2) return;
+      fingers.set(e.pointerId,screenPoint(e)); svg.setPointerCapture(e.pointerId);
+    });
+    svg.addEventListener('pointermove',e=>{
+      if(!fingers.has(e.pointerId)) return;
+      const old=fingers.get(e.pointerId), next=screenPoint(e);
+      fingers.set(e.pointerId,next);
+      const other=[...fingers].find(([id])=>id!==e.pointerId)?.[1];
+      if(other){
+        const length=p=>Math.hypot(p.x-other.x,p.y-other.y);
+        const angle=p=>Math.atan2(p.y-other.y,p.x-other.x)*180/Math.PI;
+        if(length(old)>0.1 && length(next)>0.1) transformView(other,other,spatial?0:angle(next)-angle(old),length(next)/length(old));
+      }else if(spatial){orbit((old.x-next.x)*.45,(next.y-old.y)*.35);}
+      else if(e.shiftKey){transformView({x:320,y:180},{x:320,y:180},(next.x-old.x)*0.5,1);}
+      else transformView(old,next,0,1);
+    });
+    function finishPointer(e){
+      fingers.delete(e.pointerId);
+      if(drag?.id===e.pointerId){
+        clearTimeout(holdTimer);
+        drag=null;
+      }
+    }
+    for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,finishPointer);
+    byId('orbitControls').addEventListener('click',e=>{
+      if(e.target.dataset.zoom)transformView({x:320,y:180},{x:320,y:180},0,Number(e.target.dataset.zoom));
+      else if(e.target.matches('button'))orbit(Number(e.target.dataset.yaw||0),Number(e.target.dataset.elev||0));
+    });
+    svg.addEventListener('wheel',e=>{
+      e.preventDefault();const p=screenPoint(e);transformView(p,p,0,Math.exp(-e.deltaY*.002));
+    },{passive:false});
+    function paint(){
+      const h=+byId('hue').value,s=+byId('sat').value/100;
+      const channel=n=>{const k=(n+h/60)%6;return Math.round(255*(1-s*Math.max(0,Math.min(k,4-k,1))));};
+      const rgb=[channel(5),channel(3),channel(1)];
+      const hex='#'+rgb.map(c=>c.toString(16).padStart(2,'0')).join('').toUpperCase();
+      document.querySelector('main').style.setProperty('--ray-colour',hex);
+      byId('filament').setAttribute('stroke',hex);
+      byId('incident').parentElement.setAttribute('stroke',hex);
+      byId('palmSides').style.setProperty('--beam-colour',hex); byId('core').setAttribute('fill',hex); byId('core').style.filter='drop-shadow(0 0 2px '+hex+')'; byId('halo').setAttribute('stroke',hex);byId('arrows').setAttribute('fill',hex);
+      byId('colourValue').textContent='RGB '+rgb.join(', ')+' · '+hex;
+    }
+    for(const id of ['hue','sat']) byId(id).addEventListener('input',paint);
+    const wheel=document.querySelector('.wheel');
+    function pick(e){
+      const r=wheel.getBoundingClientRect(), dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2;
+      byId('hue').value=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;paint();
+    }
+    wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);pick(e)};
+    wheel.onpointermove=e=>{if(wheel.hasPointerCapture(e.pointerId))pick(e)};
+    paint();
+    motion.addEventListener('change', draw);
+    draw();
+  </script>
+</body>
+</html>
