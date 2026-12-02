@@ -22,7 +22,7 @@ for (const page of readdirSync(new URL('../', import.meta.url)).filter(name => n
   const homeSetup = '<script src="assets/night-theme.js"></script>\n<script>\n' + read('./home-cards.js') + '</script>\n';
   let html = fill(original, 'navigation', (home ? homeSetup : '') + navigation);
   const footerClass = original.match(/<!-- footer-class: ([\w -]+) -->/)?.[1];
-  const pageFooter = page === 'cyrus.html' ? footer.replace('Mr. Lai Ka Chun (LKU)', 'Cyrus') : footer;
+  const pageFooter = page === 'cyrus.html' ? footer.replace('Mr. Lai Ka Chun (LKU)', 'Cyrus Cheung') : footer;
   html = fill(html, 'footer', footerClass ? pageFooter.replace('<footer ', '<footer class="' + footerClass + '" ') : pageFooter);
   if (original !== html) writeFileSync(file, html);
 }
