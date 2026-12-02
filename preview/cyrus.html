@@ -111,7 +111,7 @@
     .tutorialRay{stroke-dasharray:1;animation:traceRefraction 3s linear infinite}@keyframes traceRefraction{0%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.tutorialRay{animation:none}}#imageSideTint,#imageSideLabel{display:none;position:fixed;pointer-events:none;z-index:9}
 main.image-side:not([data-topic="refraction"]) #imageSideTint{display:block;inset:0;background:var(--ray-colour);opacity:.15;mix-blend-mode:normal;backdrop-filter:sepia(1)}
 main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bottom:12px;left:12px;color:color-mix(in srgb,var(--ray-colour) 78%,black);background:#fff9;padding:3px 7px;font:bold 13px system-ui;letter-spacing:.08em}
-</style>
+.source-setting{grid-column:1/-1}.source-setting label{display:flex;justify-content:space-between}.angle-ticks{display:flex;justify-content:space-between}.angle-ticks button{font:inherit;font-size:11px;padding:3px 1px;min-width:0}</style>
 </head>
 <body>
   <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
@@ -172,13 +172,13 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         <strong>Refraction</strong><p>Drag to move. Hold the lamp, then drag around it to rotate.</p>
         <label>Medium 1 (top)<select id="upperMedium"></select></label><label hidden id="upperCustomLabel">Custom refractive index <input type="range" id="upperIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="upperValue"></output></label>
         <label>Medium 2 (bottom)<select id="lowerMedium"></select></label><label hidden id="lowerCustomLabel">Custom refractive index <input type="range" id="lowerIndex" min="1" max="1.99" value="1.50" step="0.01"><output id="lowerValue"></output></label>
-        <label>Source rotation <input id="entryAngle" type="range" min="-180" max="180" step="0.1" value="140"></label>
+        <div class="source-setting"><label for="entryAngle">Source angle θ <output id="refTheta"></output></label><input id="entryAngle" type="range" min="0" max="360" step="0.1" value="310"><div class="angle-ticks" data-slider="entryAngle"><button type="button" value="0">0°</button><button type="button" value="90">90°</button><button type="button" value="180">180°</button><button type="button" value="270">270°</button><button type="button" value="360">360°</button></div></div>
         <output id="refReading"></output><details><summary>Fine adjustments</summary><button type="button" id="atomicSwitch" aria-label="Switch Godzilla light source" aria-pressed="false">???</button></details>
       </section>
-      <details id="orbitControls" hidden><summary>3D camera</summary><p>Drag empty space to orbit. Scroll or pinch to zoom.</p><button type="button" data-yaw="-15">Left</button> <button type="button" data-yaw="15">Right</button> <button type="button" data-elev="10">Up</button> <button type="button" data-elev="-10">Down</button> <button type="button" data-zoom="1.2">Closer</button> <button type="button" data-zoom="0.833333">Farther</button></details><output id="angle"></output>
+      <div class="source-setting"><label for="rotation">Source angle θ <output id="sourceAngle"></output></label><input id="rotation" type="range" min="0" max="360" step="0.1" value="70"><div class="angle-ticks" data-slider="rotation"><button type="button" value="0">0°</button><button type="button" value="90">90°</button><button type="button" value="180">180°</button><button type="button" value="270">270°</button><button type="button" value="360">360°</button></div></div><details id="orbitControls" hidden><summary>3D camera</summary><p>Drag empty space to orbit. Scroll or pinch to zoom.</p><button type="button" data-yaw="-15">Left</button> <button type="button" data-yaw="15">Right</button> <button type="button" data-elev="10">Up</button> <button type="button" data-elev="-10">Down</button> <button type="button" data-zoom="1.2">Closer</button> <button type="button" data-zoom="0.833333">Farther</button></details><output id="angle"></output>
       <button id="openTutorial" type="button"><svg class="bookIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 6 Q8 3 2 4 V19 Q8 18 12 21 Q17 18 22 19 V4 Q17 3 12 6 Z M12 6 V21"/></svg> Tutorial</button><details style="grid-column:1/-1"><summary>Fine adjustments</summary><label>Source X <output id="xRead"></output><input id="sx" type="range" min="62" max="578" value="270"></label>
       <label><span id="depthLabel">Source Y</span> <output id="zRead"></output><input id="sy" type="range" min="62" max="298" value="280"></label>
-      <label>Rotate source <output id="sourceAngle"></output><input id="rotation" type="range" min="-180" max="180" step="0.1" value="20"></label>
+      
       <label>Rotate plane mirror <output id="tiltValue"></output><input id="tilt" type="range" min="-90" max="90" value="0"></label>
       <label><span id="mirrorAxis">Mirror Y</span><input id="mirrorY" type="range" min="36" max="324" value="180"></label>
       <button id="secret" type="button" aria-label="Switch light source" aria-pressed="false">???</button></details><label>Mirror length<input id="mirrorLength" type="range" min="80" max="620" value="308"></label>
@@ -196,6 +196,16 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       ['Acrylic',1.49,'#27354c'],['Crown glass',1.52,'#1a3941']
     ];
     const upper=document.querySelector('#upperMedium'),lower=document.querySelector('#lowerMedium');
+    // Optical geometry uses clockwise yaw from up; the panel uses the projectile angle from right.
+    const sourceYaw=control=>90-Number(control.value);
+    const panelAngle=yaw=>((90-yaw)%360+360)%360;
+    document.querySelectorAll('.angle-ticks').forEach(scale=>scale.onclick=e=>{
+      const tick=e.target.closest('button');
+      if(!tick)return;
+      const input=document.getElementById(scale.dataset.slider);
+      input.value=tick.value;
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
     const incidence=document.querySelector('#entryAngle');
     for(const select of [upper,lower]){
       materials.forEach(([name,index],i)=>select.add(new Option(name+' (n ≈ '+index.toFixed(2)+')',i)));
@@ -216,7 +226,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       const top=selectedMaterial(upper,'upper'),bottom=selectedMaterial(lower,'lower');
       const down=lampY<140?1:-1;
       const incident=down===1?top:bottom, transmitted=down===1?bottom:top;
-      const deg=Number(incidence.value), theta=deg*Math.PI/180;
+      const deg=sourceYaw(incidence), theta=deg*Math.PI/180;
       const dx=Math.sin(theta),dy=-Math.cos(theta);
       const toInterface=(140-lampY)/dy;
       const toEdge=edge(lampX,lampY,dx,dy,400,280);
@@ -239,7 +249,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       byId('refLamp').setAttribute('transform','translate('+lampX+' '+lampY+') rotate('+Math.atan2(dx,-dy)*180/Math.PI+')');
       refDial.setAttribute('transform','translate('+lampX+' '+lampY+')');
       refDial.querySelector('.refArm').setAttribute('transform','rotate('+(deg-90)+')');
-      refDial.querySelector('text').textContent=deg.toFixed(1)+'°';
+      refDial.querySelector('text').textContent=byId('refTheta').textContent=Number(incidence.value).toFixed(1)+'°';
       byId('refReading').textContent=hit?'Incidence '+(Math.asin(Math.abs(dx))*180/Math.PI).toFixed(1)+'° · '+(internal?'Total internal reflection':'Refraction '+Math.abs(exit*180/Math.PI).toFixed(1)+'°'):'Ray leaves the viewing area before reaching the boundary';
       if(motion.matches && document.querySelector('main').dataset.topic==='refraction') animate(0);
     }
@@ -284,7 +294,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       const p=lampPoint(e);
       if(refDrag.rotating){
         if(Math.hypot(p.x-lampX,p.y-lampY)<12)return;
-        incidence.value=Math.atan2(p.x-lampX,lampY-p.y)*180/Math.PI;
+        incidence.value=panelAngle(Math.atan2(p.x-lampX,lampY-p.y)*180/Math.PI);
       }else{
         const dx=p.x-refDrag.start.x,dy=p.y-refDrag.start.y;
         if(!refDrag.moved && Math.hypot(dx,dy)<4)return;
@@ -541,7 +551,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
     }
     function draw() {
       const x = +byId('sx').value, y = +byId('sy').value;
-      const degrees = +slider.value, tilt = +byId('tilt').value;
+      const degrees = sourceYaw(slider), tilt = +byId('tilt').value;
       const rad = Math.PI / 180;
       const dx = Math.sin(degrees*rad), dy = -Math.cos(degrees*rad);
       const nx = -Math.sin(tilt*rad), ny = Math.cos(tilt*rad);
@@ -574,7 +584,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       byId('depthGrip').setAttribute('transform','translate('+(x+30)+' '+(y+28)+')');
       const up=elevation();
       byId('mirrorFace').setAttribute('d',spatial?'M'+left+' L'+right+' l'+up.x+' '+up.y+' L'+(left[0]+up.x)+' '+(left[1]+up.y)+' Z':'');
-      byId('sourceAngle').textContent = degrees.toFixed(1)+'°';
+      byId('sourceAngle').textContent = Number(slider.value).toFixed(1)+'°';
       byId('topGrip').setAttribute('d',spatial?'M'+(left[0]+up.x)+' '+(left[1]+up.y)+' L'+(right[0]+up.x)+' '+(right[1]+up.y):'');
       const halfThickness = spatial ? 0 : Number(byId('mirror').getAttribute('stroke-width')) / 2;
       const normalOffset = (x-320)*nx + (y-mirrorY)*ny;
@@ -712,10 +722,10 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       if (!selected) return;
       const [baseX,baseY] = centre(selected); const offset=elevation(spatial && selected==='lamp'?+byId('sourceHeight').value:0); const x=baseX+offset.x,y=baseY+offset.y;
       const source = selected === 'lamp';
-      const angle = +(source ? slider : byId('tilt')).value;
+      const angle = source?sourceYaw(slider):Number(byId('tilt').value);
       dial.setAttribute('transform','translate('+x+' '+y+')');
       byId('arm').setAttribute('transform','rotate('+(angle-(source?90:0))+')');
-      byId('dialValue').textContent=angle.toFixed(source?1:0)+'°';
+      byId('dialValue').textContent=(source?Number(slider.value):angle).toFixed(source?1:0)+'°';
     }
     svg.addEventListener('pointerdown', event => {
       if (drag || fingers.size) return;
@@ -742,7 +752,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         const source=drag.target==='lamp';
         const offset=elevation(spatial && source?+byId('sourceHeight').value:0); let angle=Math.atan2(p.y-y-offset.y,p.x-x-offset.x)*180/Math.PI+(source?90:0);
         if(angle>180) angle-=360;
-        (source?slider:byId('tilt')).value=angle;
+        (source?slider:byId('tilt')).value=source?panelAngle(angle):angle;
       } else {
         if(!drag.moved && Math.hypot(dx,dy)<4) return;
         drag.moved=true; clearTimeout(holdTimer);
@@ -791,7 +801,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       const lo=new DOMPoint(box.left+5,box.top+5).matrixTransform(inv);
       const hi=new DOMPoint(box.right-5,box.bottom-5).matrixTransform(inv);
       const points=[];
-      for(const [id,angle] of [['lamp',+slider.value],['mirror',+byId('tilt').value]]){
+      for(const [id,angle] of [['lamp',sourceYaw(slider)],['mirror',+byId('tilt').value]]){
         const [x,y]=centre(id), length=+byId('mirrorLength').value/2;
         const base=camera.multiply(planeMatrix()); const lift=elevation(spatial && id==='lamp'?+byId('sourceHeight').value:0); const transform=base.translate(x+lift.x,y+lift.y).rotate(angle);
         const bounds=id==='lamp'?[-18,18,-28,26]:[-length,length,-3,3];
