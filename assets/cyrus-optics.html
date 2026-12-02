@@ -130,7 +130,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".5">
           <path stroke-dasharray="1 5" id="imageHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"/><g id="imageArrows" fill="var(--ray-colour)"></g><path stroke-dasharray=".1 5" stroke-linecap="round" id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
           <defs><pattern id="sourceDots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="white"/></pattern><mask id="dottedSource" maskUnits="userSpaceOnUse" x="-80" y="-2400" width="160" height="4800"><rect x="-80" y="-2400" width="160" height="4800" fill="url(#sourceDots)"/></mask></defs><g id="imageSource" mask="url(#dottedSource)"><g id="imageShape"><g id="imageHousing"></g><g id="imageGlove"></g></g></g>
-        </g><defs><filter id="outlineOnly" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.6"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="var(--ray-colour)"/><feComposite in2="edge" operator="in"/></filter></defs><g id="imageOutline" display="none" pointer-events="none"><use href="#imageShape" filter="url(#outlineOnly)"/></g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
+        </g><defs><filter id="outlineOnly" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.6"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="var(--ray-colour)"/><feComposite in2="edge" operator="in"/></filter></defs><g id="imageOutline" display="none" pointer-events="none"><path id="imageRayHighlight" fill="none" stroke="var(--ray-colour)" stroke-width="4" stroke-linecap="round" stroke-dasharray=".1 6" pointer-events="none"/><use href="#imageShape" filter="url(#outlineOnly)"/></g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
         <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
         <g id="meter" fill="#a2b2c4" font-size="10" aria-label="Protractor, zero at the normal"></g>
         <path d="M320 56 V220" stroke="#abbaca" stroke-dasharray="7 5"/>
@@ -627,7 +627,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         }
         const [ix,iy]=imagePoint(x,y,level);
         byId('imageSource').setAttribute('transform','translate('+ix+' '+iy+')');
-        byId('imageOutline').setAttribute('transform',byId('imageSource').getAttribute('transform'));
+        byId('imageOutline').querySelector('use').setAttribute('transform',byId('imageSource').getAttribute('transform'));
         const fx=dx-2*dot*nx,fy=dy-2*dot*ny;
         const housing=byId('imageHousing'),hand=byId('imageGlove');
         housing.style.display=glove?'none':'';
@@ -648,6 +648,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
           return 'M'+start+' L'+end;
         }).join(' '));
         byId('imageHalo').setAttribute('d',byId('imageBeam').getAttribute('d'));
+        byId('imageRayHighlight').setAttribute('d',byId('imageBeam').getAttribute('d'));
       }      updateDial();
       applyCamera();
       const segments=rays.map(([ax,ay,vx,vy])=>'M'+ax+' '+ay+' l'+vx+' '+vy);
