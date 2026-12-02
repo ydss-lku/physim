@@ -108,7 +108,10 @@
     .refraction-label{margin:0;font:inherit}.refraction-label label{margin:10px 0}.refraction-canvas svg{display:block;width:100%;height:100%}
     @media(max-width:600px) and (orientation:portrait){main:has(.topic-menu){padding-top:38px}}
     main:is(:fullscreen,.expanded)>.topic-menu{display:none}
-    .tutorialRay{stroke-dasharray:1;animation:traceRefraction 3s linear infinite}@keyframes traceRefraction{0%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.tutorialRay{animation:none}}</style>
+    .tutorialRay{stroke-dasharray:1;animation:traceRefraction 3s linear infinite}@keyframes traceRefraction{0%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.tutorialRay{animation:none}}#imageSideTint,#imageSideLabel{display:none;position:fixed;pointer-events:none;z-index:9}
+main.image-side:not([data-topic="refraction"]) #imageSideTint{display:block;inset:0;background:var(--ray-colour);opacity:.15;mix-blend-mode:normal;backdrop-filter:sepia(1)}
+main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bottom:12px;left:12px;color:color-mix(in srgb,var(--ray-colour) 78%,black);background:#fff9;padding:3px 7px;font:bold 13px system-ui;letter-spacing:.08em}
+</style>
 </head>
 <body>
   <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
@@ -124,9 +127,9 @@
       <g id="world"><g fill="currentColor" text-anchor="middle">
         <rect x="36" y="36" width="568" height="288" fill="none" stroke="#bac7d5" opacity=".32" stroke-dasharray="2 5"/>
         <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><defs><clipPath id="mirrorWindow"><use href="#mirrorFace"/></clipPath></defs>
-        <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".86">
-          <path id="imageHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"/><g id="imageArrows" fill="var(--ray-colour)"></g><path id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
-          <g id="imageSource"><g id="imageHousing"></g><g id="imageGlove"></g></g>
+        <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".5">
+          <path stroke-dasharray="1 5" id="imageHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"/><g id="imageArrows" fill="var(--ray-colour)"></g><path stroke-dasharray=".1 5" stroke-linecap="round" id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
+          <defs><pattern id="sourceDots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="white"/></pattern><mask id="dottedSource" maskUnits="userSpaceOnUse" x="-80" y="-2400" width="160" height="4800"><rect x="-80" y="-2400" width="160" height="4800" fill="url(#sourceDots)"/></mask></defs><g id="imageSource" mask="url(#dottedSource)"><g id="imageHousing"></g><g id="imageGlove"></g></g>
         </g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
         <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
         <g id="meter" fill="#a2b2c4" font-size="10" aria-label="Protractor, zero at the normal"></g>
@@ -185,7 +188,7 @@
     <dialog id="tutorial" aria-labelledby="demoTitle"><h2 id="demoTitle"></h2>
       <svg id="demoPicture" viewBox="0 0 220 85" aria-label="A hand dragging the light source"><path d="M36 18 H184" stroke="#9bd8f0" stroke-width="4"/><g class="sourceSlide"><path d="M86 61 V20 V61" stroke="#ff717c"/><path d="M82 42 L86 35 L90 42 M82 47 L86 54 L90 47" fill="none" stroke="#ffb9b9" stroke-width="2"/><rect x="80" y="55" width="12" height="18" fill="#b8c6d6"/><path d="M91 76 L84 64 Q82 60 85 60 L90 65 V50 Q92 46 94 50 V60 Q105 58 109 65 L108 75 L103 80 H94 Z" fill="#ffe2ba" stroke="#765637"/></g></svg>
       <p id="demoText"></p><footer><button id="closeTutorial">Close</button><button id="nextTip">Next</button></footer></dialog>
-  </main>
+  <div id="imageSideTint" aria-hidden="true"></div><span id="imageSideLabel">IMAGE SIDE</span></main>
   <script>
     const slider = document.querySelector('#rotation');
     const materials=[
@@ -611,7 +614,10 @@
       } else {
         byId('angle').textContent = inside ? 'Move the source outside the mirror' : contactHeight>ceiling && distance>0 ? 'Beam passes above the mirror' : floorLimit<distance && distance>0 ? 'Beam reaches the floor before the mirror' : 'Beam misses the mirror';
       }
-      byId('mirrorScene').setAttribute('display',spatial?'inline':'none');
+      const eyeNormal=-floorProjection.c*nx+floorProjection.a*ny;
+      const imageSide=spatial && eyeNormal*(normalOffset<0?-1:1)<-1e-8;
+      simulation.classList.toggle('image-side',imageSide);
+      byId('mirrorScene').setAttribute('display',spatial&&!imageSide?'inline':'none');
       if(spatial){
         // Reflect floor coordinates across the vertical mirror plane; height is unchanged.
         function imagePoint(px,py,height){
