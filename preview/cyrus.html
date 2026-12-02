@@ -129,8 +129,8 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         <path id="floorTrace" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="4 5" pointer-events="none"/><ellipse id="sourceFoot" rx="5" ry="3" fill="#91a7b7" pointer-events="none"/><path id="heightEdges" fill="none" stroke="#91a7b7" stroke-width="1" stroke-dasharray="2 4" pointer-events="none"/><path id="mirrorFace" fill="#487184" fill-opacity=".75" stroke="#b4dce7" pointer-events="none"/><defs><clipPath id="mirrorWindow"><use href="#mirrorFace"/></clipPath></defs>
         <g id="mirrorScene" clip-path="url(#mirrorWindow)" pointer-events="none" display="none" opacity=".5">
           <path stroke-dasharray="1 5" id="imageHalo" fill="none" stroke="var(--ray-colour)" stroke-width="14" filter="url(#rayGlow)"/><g id="imageArrows" fill="var(--ray-colour)"></g><path stroke-dasharray=".1 5" stroke-linecap="round" id="imageBeam" fill="none" stroke="var(--ray-colour)" stroke-width="2"/>
-          <defs><pattern id="sourceDots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="white"/></pattern><mask id="dottedSource" maskUnits="userSpaceOnUse" x="-80" y="-2400" width="160" height="4800"><rect x="-80" y="-2400" width="160" height="4800" fill="url(#sourceDots)"/></mask></defs><g id="imageSource" mask="url(#dottedSource)"><g id="imageHousing"></g><g id="imageGlove"></g></g>
-        </g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
+          <defs><pattern id="sourceDots" width="3" height="3" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r="1" fill="white"/></pattern><mask id="dottedSource" maskUnits="userSpaceOnUse" x="-80" y="-2400" width="160" height="4800"><rect x="-80" y="-2400" width="160" height="4800" fill="url(#sourceDots)"/></mask></defs><g id="imageSource" mask="url(#dottedSource)"><g id="imageShape"><g id="imageHousing"></g><g id="imageGlove"></g></g></g>
+        </g><defs><filter id="outlineOnly" x="-25%" y="-25%" width="150%" height="150%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.6"/><feComposite in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="var(--ray-colour)"/><feComposite in2="edge" operator="in"/></filter></defs><g id="imageOutline" display="none" pointer-events="none"><use href="#imageShape" filter="url(#outlineOnly)"/></g><path id="mirror" d="M166 180 H474" stroke="#9bd8f0" stroke-width="5"/>
         <path id="mirrorTouch" fill="none" stroke="transparent" stroke-width="24" pointer-events="stroke" style="touch-action:none;cursor:ns-resize"/><path id="topGrip" fill="none" stroke="#bfedf3" stroke-width="5" style="cursor:ns-resize;touch-action:none"><title>Drag to change mirror height</title></path><g id="opticalPlane"><g id="guide">
         <g id="meter" fill="#a2b2c4" font-size="10" aria-label="Protractor, zero at the normal"></g>
         <path d="M320 56 V220" stroke="#abbaca" stroke-dasharray="7 5"/>
@@ -579,7 +579,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       const halfThickness = spatial ? 0 : Number(byId('mirror').getAttribute('stroke-width')) / 2;
       const normalOffset = (x-320)*nx + (y-mirrorY)*ny;
       const along = (x-320)*ny - (y-mirrorY)*nx;
-      const inside = level<=ceiling && Math.abs(normalOffset)<halfThickness && Math.abs(along)<=halfLength;
+      const inside = level<=ceiling && Math.abs(normalOffset)<=halfThickness+1e-7 && Math.abs(along)<=halfLength;
       const distance = Math.abs(dot)>1e-9 ? (-Math.sign(dot)*halfThickness-normalOffset)/dot : Infinity;
       const contactHeight=level+distance*slope;
       const floorLimit=slope<0 ? -level/slope : Infinity;
@@ -615,8 +615,9 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         byId('angle').textContent = inside ? 'Move the source outside the mirror' : contactHeight>ceiling && distance>0 ? 'Beam passes above the mirror' : floorLimit<distance && distance>0 ? 'Beam reaches the floor before the mirror' : 'Beam misses the mirror';
       }
       const eyeNormal=-floorProjection.c*nx+floorProjection.a*ny;
-      const imageSide=spatial && eyeNormal*(normalOffset<0?-1:1)<-1e-8;
+      const imageSide=spatial && eyeNormal*normalOffset < -1e-7;
       simulation.classList.toggle('image-side',imageSide);
+      byId('imageOutline').setAttribute('display',imageSide?'inline':'none');
       byId('mirrorScene').setAttribute('display',spatial&&!imageSide?'inline':'none');
       if(spatial){
         // Reflect floor coordinates across the vertical mirror plane; height is unchanged.
@@ -626,6 +627,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         }
         const [ix,iy]=imagePoint(x,y,level);
         byId('imageSource').setAttribute('transform','translate('+ix+' '+iy+')');
+        byId('imageOutline').setAttribute('transform',byId('imageSource').getAttribute('transform'));
         const fx=dx-2*dot*nx,fy=dy-2*dot*ny;
         const housing=byId('imageHousing'),hand=byId('imageGlove');
         housing.style.display=glove?'none':'';
@@ -634,8 +636,11 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         renderSource(glove?gloveFaces:lampFaces,fx,fy,pitch,new DOMMatrix(),glove?hand:housing,-1);
         let height=level;
         imageRays=[];
-        imageArrows[1].forEach(el=>el.style.display=rays.length>1?'':'none');
-        byId('imageBeam').setAttribute('d',rays.map(([ax,ay,vx,vy])=>{
+        // At the rim, a mirrored outgoing segment looks like a transmitted beam.
+        const atTop=hit && Math.abs(contactHeight-ceiling)<1e-6;
+        const visibleImageRays=inside || (!hit && level>=ceiling && slope>=0)?[]:atTop?rays.slice(0,1):rays;
+        imageArrows.forEach((row,index)=>row.forEach(el=>el.style.display=index<visibleImageRays.length?'':'none'));
+        byId('imageBeam').setAttribute('d',visibleImageRays.map(([ax,ay,vx,vy])=>{
           const start=imagePoint(ax,ay,height);
           height+=Math.hypot(vx,vy)*slope;
           const end=imagePoint(ax+vx,ay+vy,height);
