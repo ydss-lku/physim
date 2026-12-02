@@ -6,9 +6,30 @@
 <meta property="og:image" content="https://ydss-lku.github.io/physim/assets/share/cyrus.jpg">
 <meta property="og:url" content="https://ydss-lku.github.io/physim/cyrus.html"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/author-credit.css"><script src="assets/language-copy.js"></script><script src="assets/language.js?v=afd2e35"></script><script src="assets/night-theme.js"></script>
-<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f4f3eb;color:#253b33}html[data-style="tech"] body{background:#10151c;color:#e6edf4}main{max-width:1080px;margin:auto;padding:18px 12px}h1{font-size:clamp(22px,4vw,36px);margin:0}h1 small{font-size:.58em}p{margin:2px 0 14px}iframe{display:block;border:0;width:100%;height:min(640px,80vh);background:#090c12}@media(max-width:650px){iframe{height:82dvh}}</style></head><body>
+<style>body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f4f3eb;color:#253b33}html[data-style="tech"] body{background:#10151c;color:#e6edf4}main{max-width:1080px;margin:auto;padding:18px 12px}h1{font-size:clamp(22px,4vw,36px);margin:0}h1 small{font-size:.58em}p{margin:2px 0 14px}iframe{display:block;border:0;width:100%;height:min(640px,80vh);background:#090c12}@media(max-width:650px){iframe{height:82dvh}}@font-face{font-family:Oxanium;src:url("cyberpunk-assets/Oxanium.ttf") format("truetype");font-weight:200 800;font-display:swap}
+html[data-style="tech"] body{font-family:Oxanium,"Microsoft JhengHei",system-ui,sans-serif}
+html[data-style="tech"] h1{color:#fcee0a;font-size:clamp(25px,3.3vw,39px);line-height:1.1;font-weight:750;letter-spacing:-.025em}
+html[data-style="tech"] h1 small{font-family:"Microsoft JhengHei",sans-serif}
+</style></head><body>
 <main><h1>Reflection and Refraction <small lang="zh-HK">反射與折射</small></h1><p translate="no">Designed by Cyrus</p>
 <iframe src="assets/cyrus-optics.html" title="Cyrus’s reflection and refraction simulation" allowfullscreen></iframe></main>
+<script>
+const opticsFrame=document.querySelector('iframe');
+function syncOpticsTypography(){
+  const doc=opticsFrame.contentDocument;
+  if(!doc?.head)return;
+  let style=doc.getElementById('night-type');
+  if(!style){
+    style=doc.createElement('style');
+    style.id='night-type';
+    style.textContent='@font-face{font-family:Oxanium;src:url("../cyberpunk-assets/Oxanium.ttf") format("truetype");font-weight:200 800;font-display:swap}body,main,main *,dialog,dialog *{font-family:Oxanium,"Microsoft JhengHei",system-ui,sans-serif!important}';
+    doc.head.append(style);
+  }
+  style.sheet.disabled=document.documentElement.dataset.style!=='tech';
+}
+opticsFrame.addEventListener('load',syncOpticsTypography);
+new MutationObserver(syncOpticsTypography).observe(document.documentElement,{attributes:true,attributeFilter:['data-style']});
+</script>
 <!-- shared-footer -->
 <footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
 <!-- /shared-footer -->
