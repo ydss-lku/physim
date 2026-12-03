@@ -97,3 +97,4 @@ html[data-page=s2-circuit-board]:is([data-theme=tech],[data-style=tech]) #bench-
 .rack .tool-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 .rack #undo{white-space:normal;line-height:1.15}
 @media(max-width:660px){.rack{display:flex;align-items:stretch}.rack #tools{grid-template-columns:repeat(3,minmax(0,1fr))}.rack .direction-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rack #undo:disabled{opacity:1;border-style:dashed;color:var(--soft)}.rack #undo svg{stroke-width:2.5px}.rack #undo svg path{stroke-width:inherit}
