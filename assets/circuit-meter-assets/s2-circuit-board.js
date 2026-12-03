@@ -296,6 +296,10 @@ faultAction.onclick=()=>{
  board.querySelector('[data-slot="'+id+'"]').focus({preventScroll:true});
 };
 function render() {
+ el('parts-heading').textContent=pick('Build','砌電路');
+ el('meter-heading').textContent=pick('Measure','量度');
+ el('edit-heading').textContent=pick('Operate & edit','操作及修改');
+ el('flow-heading').textContent=pick('Show flow','顯示流向');
  const challenge=Boolean(freeBoard);
  el('challenge').textContent=pick('Challenge Mode','挑戰模式');
  el('challenge').setAttribute('aria-pressed',String(challenge));
@@ -412,7 +416,7 @@ function choose(name) {
    const fitted=Object.keys(parts).filter(id=>parts[id].type==='resistor');
    selectedResistor=fitted.length===1?fitted[0]:null;
  }
- for(const b of el('tools').children) {
+ for(const b of document.querySelectorAll('.rack [data-tool]')) {
    const active=b.dataset.tool===tool;
    b.setAttribute('aria-pressed',String(active));
    if(active && document.documentElement.dataset.style==='tech') b.setAttribute('data-augmented-ui','br-clip border');
@@ -459,12 +463,14 @@ function operate(id) {
  }
  choose(tool);
 }
-for(const [id,[en,zh,,,icon]] of Object.entries(tools)){
+const trayGroups={tools:['cell','wire','switch','bulb','resistor'],meters:['ammeter','voltmeter'],actions:['use','erase','reset']};
+for(const [group,ids] of Object.entries(trayGroups))for(const id of ids){
+ const [en,zh,,,icon]=tools[id];
  const b=document.createElement('button');b.type='button';b.className='tool';b.dataset.tool=id;
  b.innerHTML='<svg viewBox="0 0 30 24" aria-hidden="true"><path d="'+icon+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span></span>';
  b.lastElementChild.textContent=pick(en,zh);
  b.title=pick(tools[id][2],tools[id][3]);
- b.onclick=id==='reset'?resetBoard:()=>choose(id);el('tools').append(b);
+ b.onclick=id==='reset'?resetBoard:()=>choose(id);if(id==='use')el(group).prepend(b);else el(group).append(b);
 }
 board.addEventListener('click',ev=>{const slot=ev.target.closest('[data-slot]');if(slot)operate(slot.dataset.slot);});
 board.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){const slot=ev.target.closest('[data-slot]');if(slot){ev.preventDefault();operate(slot.dataset.slot);}}});
@@ -489,7 +495,7 @@ if(nav){
  nav.append(trim);
 }
 window.addEventListener('lab-language-change',()=>{
- for(const b of el('tools').children){
+ for(const b of document.querySelectorAll('.rack [data-tool]')){
    const [en,zh]=tools[b.dataset.tool];
    b.lastElementChild.textContent=pick(en,zh);
    b.title=pick(tools[b.dataset.tool][2],tools[b.dataset.tool][3]);

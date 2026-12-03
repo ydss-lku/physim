@@ -92,3 +92,8 @@ html[data-style=tech] #rankings .your-result{color:#fcee0a}
 
 html[data-page=s2-circuit-board]:is([data-theme=tech],[data-style=tech]) #bench-app .mast h1{color:#fcee0a;font-family:Oxanium,system-ui,sans-serif;font-weight:750;letter-spacing:-.025em}
 .mast .designer-byline{margin:.25em 0 0;color:var(--ink);font-size:.95rem}
+
+.rack h3{margin:0;font:650 .9rem Oxanium,system-ui;color:var(--ink)}
+.rack .tool-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.rack #undo{white-space:normal;line-height:1.15}
+@media(max-width:660px){.rack{display:flex;align-items:stretch}.rack #tools{grid-template-columns:repeat(3,minmax(0,1fr))}.rack .direction-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
