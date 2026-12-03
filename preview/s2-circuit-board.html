@@ -5,7 +5,7 @@
 <title data-en="Circuit workbench · S2 Science" data-zh="電路實驗板 · 中二科學">Circuit workbench · S2 Science</title>
 <script src="assets/language-copy.js"></script>
 <script src="assets/language.js?v=afd2e35"></script>
-<script defer src="assets/control-icons.js"></script>
+<script defer src="assets/control-icons.js?v=circuit-undo-label"></script>
 <link rel="stylesheet" href="assets/author-credit.css">
 <link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css">
 <link rel="stylesheet" href="preview/circuit-meter-assets/s2-circuit-board.css?v=17">
@@ -26,7 +26,7 @@
 <button type="button" id="fault-action" hidden aria-describedby="state"><span aria-hidden="true">⚠</span> <span id="fault-label"></span></button>
 </div>
 <div class="readout" aria-live="polite"><span id="indicator"></span><div><strong id="state"></strong></div><span id="race-clock" role="timer" aria-live="off" hidden></span><div class="counter"><b id="count"></b><span>Bulbs lit</span></div></div></div>
-<aside class="rack"><h2>Tool tray</h2><h3 id="parts-heading"></h3><div id="tools" class="tool-group"></div><label id="resistance-control" hidden><span id="resistance-label"></span> <select id="ohms"></select></label><h3 id="meter-heading"></h3><div id="meters" class="tool-group"></div><h3 id="edit-heading"></h3><div id="actions" class="tool-group"><button type="button" id="undo" disabled>Undo</button></div><h3 id="flow-heading"></h3><div class="direction-controls"><button type="button" id="current" aria-pressed="false">Conventional current</button><button type="button" id="electron" aria-pressed="false">Electron flow</button></div><p class="instruction" id="hint" aria-live="polite"></p></aside></div>
+<aside class="rack"><h2>Tool tray</h2><h3 id="parts-heading"></h3><div id="tools" class="tool-group"></div><label id="resistance-control" hidden><span id="resistance-label"></span> <select id="ohms"></select></label><h3 id="meter-heading"></h3><div id="meters" class="tool-group"></div><h3 id="edit-heading"></h3><div id="actions" class="tool-group"><button type="button" id="undo" class="tool" disabled><svg viewBox="0 0 30 24" aria-hidden="true"><path d="M12 4 5 11l7 7 M6 11h11a7 7 0 0 1 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span translate="no">Undo</span></button></div><h3 id="flow-heading"></h3><div class="direction-controls"><button type="button" id="current" aria-pressed="false">Conventional current</button><button type="button" id="electron" aria-pressed="false">Electron flow</button></div><p class="instruction" id="hint" aria-live="polite"></p></aside></div>
 </section>
 <!-- shared-footer -->
 <footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Student designer: Charles Wan · Supporting teacher: Mr. Lai Ka Chun</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>

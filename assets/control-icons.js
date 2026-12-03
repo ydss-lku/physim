@@ -76,7 +76,7 @@
       return;
     }
     const id=el.id;
-    if(page==='s2-circuit-board' && id==='undo') return choice('undo','Undo last change','復原上一步');
+    if(page==='s2-circuit-board' && id==='undo') return;
     if(id==='reset'){
       if(page==='falling-with-air-resistance'||page==='me01-light-gate') return choice('start','Reset to start','重設至起點');
       return choice('reset','Reset simulation','重設模擬');
