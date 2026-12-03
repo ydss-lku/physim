@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-page="magnetic-field">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Magnetic fields · YD Physics" data-zh="磁場模擬 · YD Physics">Magnetic fields · YD Physics</title>
+<meta property="og:title" content="Magnetic fields · 磁場模擬">
+<meta property="og:description" content="Move a compass around a bar magnet, a straight wire and a current loop. 移動指南針，探索條形磁鐵、載流直導線和載流線圈的磁場。">
+<meta property="og:image" content="https://ydss-lku.github.io/physim/assets/share/magnetic-field.png">
+<link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css">
+<link rel="stylesheet" href="assets/author-credit.css">
+<link rel="stylesheet" href="assets/magnetic-field.css">
+<script src="assets/language-copy.js"></script>
+<script src="assets/language.js?v=afd2e35"></script>
+<script defer src="assets/control-icons.js"></script>
+<script src="assets/night-theme.js"></script>
+</head>
+<body>
+<main>
+<header>
+<a class="topic" href="electricity-and-magnetism.html">EM04 · <span lang="en">Electromagnetism</span><span lang="zh-HK">電磁學</span></a>
+<h1><span lang="en">Magnetic fields</span><span lang="zh-HK">磁場模擬</span></h1>
+</header>
+<section class="shell" data-cut="tl-clip tr-clip br-clip bl-clip border">
+<div class="modes" role="group" aria-label="Magnetic field source / 磁場來源">
+<button type="button" data-mode="bar" aria-pressed="true"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M3 8h26v8H3z M16 8v8" /></svg><span lang="en">Bar magnet</span><span lang="zh-HK">條形磁鐵</span></button>
+<button type="button" data-mode="wire" aria-pressed="false"><svg viewBox="0 0 32 24" aria-hidden="true"><ellipse cx="16" cy="13" rx="11" ry="4"/><path d="M16 2v19"/></svg><span lang="en">Straight wire</span><span lang="zh-HK">載流直導線</span></button>
+<button type="button" data-mode="loop" aria-pressed="false"><svg viewBox="0 0 32 24" aria-hidden="true"><ellipse cx="16" cy="12" rx="7" ry="10" transform="rotate(28 16 12)"/></svg><span lang="en">Current loop</span><span lang="zh-HK">載流線圈</span></button>
+</div>
+<div class="bench">
+<section class="map">
+<div class="map-head">
+<h2 id="viewName"></h2>
+<div class="dimensions" role="group" aria-label="View / 視圖">
+<button id="flat" aria-pressed="true">2D</button><button id="spatial" aria-pressed="false">3D</button>
+</div>
+</div>
+<svg id="fieldMap" viewBox="-320 -202 640 404" role="group" tabindex="0" aria-label="Movable plotting compass / 可移動指南針" aria-describedby="hint" data-lab-localized>
+<defs><linearGradient id="north" x2="0" y2="1"><stop stop-color="#e98783"/><stop offset=".25" stop-color="#d65c59"/><stop offset="1" stop-color="#9e393d"/></linearGradient><linearGradient id="south" x2="0" y2="1"><stop stop-color="#7face0"/><stop offset=".25" stop-color="#527eac"/><stop offset="1" stop-color="#365781"/></linearGradient></defs>
+<g transform="scale(1,-1)"><g id="lines"></g></g>
+<g id="apparatus"></g>
+<g id="probe"><circle r="19" class="dial"/><path class="ticks" d="M0 -17v3 M17 0h-3 M0 17v-3 M-17 0h3"/><g id="needle"><path d="M-14 0 0 -4 2 0 0 4Z" fill="#8293a0"/><path d="M14 0 0 -4 -1 0 0 4Z" fill="#e45b58"/><circle r="1.8" fill="#354049"/></g></g>
+</svg>
+<canvas id="spaceMap" tabindex="0" aria-describedby="hint" aria-label="Rotatable magnetic field / 可旋轉的立體磁場" hidden></canvas>
+<div class="map-foot">
+<div class="key"><span class="key-line"></span><span lang="en">Magnetic field line</span><span lang="zh-HK">磁場線</span></div>
+<div id="cameraTools" data-lab-localized hidden>
+<button id="out">−</button><button id="in">+</button>
+<button id="align"></button><button id="homeView"></button>
+</div>
+</div>
+</section>
+<aside data-lab-localized>
+<div><h2 id="setup"></h2><p id="sourceState"></p><button type="button" id="reverse" data-cut="tl-clip br-clip border"></button> <button type="button" id="power" hidden></button></div>
+<div id="endView" hidden><svg viewBox="0 0 150 88" aria-hidden="true"><circle cx="74" cy="44" r="32" fill="none" stroke="#ca8e5c" stroke-width="4"/><path id="loopArrow" fill="#cc8852"/><text x="74" y="51" text-anchor="middle" id="faceField"></text></svg><small id="endCaption"></small></div>
+<div class="compass-info"><h2 id="compassTitle"></h2><output id="direction" aria-live="polite"></output><p id="hint"></p></div>
+<label class="line-toggle"><input id="showLines" type="checkbox" checked><span id="lineLabel"></span></label>
+</aside></div>
+</section>
+<!-- shared-footer -->
+<footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
+<!-- /shared-footer -->
+</main>
+<!-- shared-navigation -->
+<script>
+(()=>{const data= [["1 Heat and Gases · 熱和氣體","heat-and-gases.html",[["HG07 · Kinetic Theory 分子運動論",[["kinetic-theory.html","Open simulation → Kinetic Theory"]]]]],["2 Force and Motion · 力與運動","force-and-motion.html",[["ME01 · Motion 運動",[["me01-ticker-tape-timer.html","Ticker Tape Timer 打點計時器"],["me01-light-gate.html","Light Gate 光閘"]]],["ME02 · Motion Graphs 運動線圖",[["instantaneous-velocity.html","Instantaneous Velocity 瞬時速度"],["motion-graph-practice.html","Motion Graph Practice 運動線圖練習"]]],["ME04 · Newton’s Laws 牛頓定律",[["newton-second-law.html","Newton’s second law of motion 牛頓運動第二定律"],["falling-with-air-resistance.html","Falling with air resistance 空氣阻力下的下落運動"]]],["ME09 · Projectile Motion 拋體運動",[["projectile-motion.html","Projectile motion 斜拋運動"]]]]],["3 Wave Motion · 波動","wave-motion.html",[["OP01 · Reflection and Refraction 反射與折射",[["pinhole-camera.html","Pinhole Camera 針孔相機"],["laws-of-reflection.html","Laws of Reflection 反射定律"],["mirror-image.html","Mirror Image 1 平面鏡成像 1"],["mirror-rotation.html","Mirror Rotation 旋轉平面鏡"],["mirror-image-2.html","Mirror Image 2 平面鏡成像 2"],["cyrus.html","Reflection and Refraction · Designed by Cyrus Cheung"],["snells-law.html","Snell’s Law 斯涅爾定律"]]]]],["4 Electricity and Magnetism · 電與磁","electricity-and-magnetism.html",[["EM01 · Electrostatics 靜電學",[["electric-field.html","Electric field visualization 電場可視化"]]],["S2 · Unit 8 Making Use of Electricity 電的應用",[["s2-circuit-board.html","Circuit workbench 電路實驗板"]]],["EM04 · Electromagnetism 電磁學",[["magnetic-field.html","Magnetic fields 磁場模擬"]]]]],["5 Radioactivity and Nuclear Energy · 放射現象與核能","radioactivity-and-nuclear-energy.html",[["RA02 · Radioactive Decay 放射性衰變",[["radioactive-decay.html","Radioactive Decay Simulation 放射性衰變模擬"]]]]],["E2 Atomic World · 微觀世界","atomic-world.html",[["AW03 · Probing into the Nanoscale 探索納米世界",[["rayleigh-criterion.html","Rayleigh Criterion 瑞利判據"]]]]],["E3 Energy and Use of Energy · 能量和能源的使用","energy-and-use-of-energy.html",[["EU01 · Lighting 照明",[["eu01-doping.html","Doping silicon · 硅的摻雜"],["eu01-pn-junction.html","Formation of a p–n junction · p–n 結的形成"],["eu01-led.html","How an LED emits light · 發光二極管如何發光"]]],["EU04 · Energy sources 能源",[["eu04-wind-turbine.html","Wind turbine 風力發電機"],["eu04-hydroelectric-turbine.html","Hydroelectric turbine 水力發電機"]]]]],["Mathematics · 數學補充","mathematics.html",[["M2 · Calculus 微積分",[["m2-differentiation-principle.html","Differentiation 微分原理"],["m2-integration-principle.html","Integration 積分原理"]]]]],["S1 Science · 中一科學","s1-science.html",[["Vertical section diagrams · 縱切面圖",[["s1-vertical-sections.html","Laboratory apparatus · 實驗室儀器"]]],["Separating mixtures · 分離混合物",[["seawater-distillation.html","Seawater distillation · 海水蒸餾實驗"]]]]]],file=location.pathname.split('/').pop()||'index.html',host=document.createElement('lab-navigation');document.body.prepend(host);const root=host.attachShadow({mode:'open'});root.innerHTML=`<style>:host{display:block;position:relative;z-index:2;color:#283b33;background:#f4f3eb;border-bottom:1px solid #c9d0c3;font:15px/1.45 system-ui,sans-serif}nav,section{max-width:1080px;margin:auto;padding:7px 12px}nav{display:flex;justify-content:space-between;align-items:center;gap:5px}a{color:#185542}nav a,button,select{font:inherit;border-radius:7px;padding:9px;text-decoration:none}button{color:white;background:#365747;border:0;cursor:pointer}select{width:100%;margin:4px 0;color:#26372f;background:white}section{max-height:65vh;overflow:auto}section a{display:block;padding:7px}strong{display:block;margin-top:9px}</style><nav><a href="index.html">⌂ Home 首頁</a><button aria-expanded="false" aria-controls="menu">Simulations 模擬目錄 ▾</button></nav><section hidden id="menu"><label>Topic 選擇課題<select></select></label><div></div></section>`;const q=s=>root.querySelector(s),sel=q('select'),menu=q('section'),btn=q('button');data.forEach(([n],i)=>sel.add(new Option(n,i)));sel.selectedIndex=Math.max(0,data.findIndex(([,u,g])=>u===file||g.some(([,ls])=>ls.some(([l])=>l===file))));function render(){let box=q('section div');box.replaceChildren();function link(u,n){let a=document.createElement('a');a.href=u;a.textContent=(u===file?'✓ ':'')+n;if(u===file)a.setAttribute('aria-current','page');box.append(a)}let [,,g]=data[sel.selectedIndex];if(!g.length)box.textContent='No simulations yet · 暫未有模擬';for(let [n,ls] of g){let h=document.createElement('strong');h.textContent=n;box.append(h);ls.forEach(pair=>link(...pair))}}installThemes(host,root,btn);sel.onchange=render;render();btn.onclick=()=>{menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',String(!menu.hidden))};root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){btn.click();btn.focus()}})})();
+</script>
+<!-- /shared-navigation -->
+<script src="assets/seawater/three.min.js"></script>
+<script src="assets/magnetic-field-3d.js"></script>
+<script src="assets/magnetic-field.js"></script>
+</body></html>

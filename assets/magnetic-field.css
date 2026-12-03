@@ -1,0 +1,107 @@
+@font-face {
+  font-family: Oxanium;
+  src: url("../cyberpunk-assets/Oxanium.ttf") format("truetype");
+  font-weight: 200 800;
+  font-display: swap;
+}
+* {box-sizing:border-box}
+[hidden] {display:none !important}
+:root {
+  --ground:#eef1ed; --surface:#fbfcf8; --text:#243c38; --muted:#455e5a; --border:#a7b7ae;
+  --field:#337c79; --active:#24594b; --active-ink:white; --control:#f3f6f2; --heading:#234a40;
+  font:16px/1.45 system-ui,"Microsoft JhengHei",sans-serif;
+}
+body {margin:0; background:var(--ground); color:var(--text); min-height:100vh}
+main {max-width:1152px; margin:auto; padding:22px 16px}
+.topic {color:var(--muted); font-size:.9rem; text-decoration:none}
+.topic:hover {text-decoration:underline}
+h1,h2,button,output {font-family:inherit}
+h1 {color:var(--heading); margin:.15em 0 .38em; font-size:clamp(29px,3.9vw,44px); line-height:1.14; letter-spacing:-.025em}
+h2 {color:var(--heading); font-size:1.1rem; margin:0; line-height:1.25}
+.shell {background:var(--control); padding:16px; border:1px solid var(--border); border-radius:10px}
+.modes {display:flex; gap:6px; margin-bottom:14px}
+button {color:var(--text); background:var(--control); border:1px solid var(--border); font-weight:650; font-size:1rem; min-height:44px; padding:8px 14px; cursor:pointer; border-radius:4px}
+button:hover {border-color:var(--field)}
+button:disabled {opacity:.5;cursor:default}
+button:focus-visible, input:focus-visible, #fieldMap:focus-visible, a:focus-visible {outline:3px solid var(--field); outline-offset:2px}
+.modes button {display:flex; align-items:center; gap:9px; flex:1; justify-content:center}
+.modes svg {width:29px; height:26px; fill:none; stroke:currentColor; stroke-width:1.7}
+.modes [aria-pressed="true"] {background:var(--active); color:var(--active-ink)}
+.bench {display:grid; grid-template-columns:minmax(0,1fr) minmax(200px,25%); background:var(--surface); border:1px solid var(--border)}
+.map {min-width:0; display:flex; flex-direction:column; position:relative; justify-content:center}
+.map-head,.map-foot {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
+.map-foot {flex-wrap:wrap}
+.dimensions,#cameraTools {display:flex;gap:4px}
+.dimensions button,#cameraTools button {min-width:44px;padding:6px 10px;font-size:.94rem}
+.dimensions [aria-pressed=true] {background:var(--field);color:var(--surface);border-color:var(--field)}
+#fieldMap,#spaceMap {width:100%; display:block; touch-action:none; cursor:crosshair}
+#spaceMap {aspect-ratio:640/404;cursor:grab;outline-offset:-4px}
+#spaceMap:active {cursor:grabbing}
+#spaceMap:focus-visible {outline:3px solid var(--field)}
+#cameraTools {margin-left:auto}
+#in,#out {font-size:1.25rem}
+#probe {cursor:grab}
+#fieldMap:active #probe {cursor:grabbing}
+#fieldMap:focus-visible {outline-offset:-4px}
+#lines {color:var(--field)}
+.dial {fill:#f0eee2; stroke:#596569; stroke-width:2.2}
+.ticks {fill:none; stroke:#70797c; stroke-width:1.4}
+.key {color:var(--muted); display:flex; align-items:center; gap:8px; font-size:.83rem}
+.key-line {width:28px; height:2px; background:var(--field); position:relative}
+.key-line::after {content:""; position:absolute; top:-3px; left:13px; border-block:4px solid transparent; border-left:7px solid var(--field)}
+aside {border-left:1px solid var(--border); padding:20px; display:flex; flex-direction:column; gap:24px; justify-content:center}
+aside p {color:var(--muted); margin:6px 0 12px}
+aside button {display:block; width:100%; margin-top:6px}
+aside output {font-size:1.45rem; font-weight:650; display:block; margin-top:4px}
+#hint {font-size:.9rem; margin-bottom:0}
+.line-toggle {display:flex; min-height:44px; align-items:center; gap:9px; cursor:pointer}
+input {accent-color:var(--active); width:19px;height:19px}
+#endView {text-align:center}
+#endView svg {width:120px; height:70px; display:block; margin:auto}
+#endView small {color:var(--muted)}
+#faceField {font:22px system-ui;fill:var(--field)}
+html[data-theme=tech] {
+  --ground:#080f13; --surface:#101e25; --text:#e8f0ef; --muted:#bbced0; --border:#47646c;
+  --field:#86c6c4; --active:#fcee0a; --active-ink:#101617; --control:#17282d; --heading:#a6e9e9;
+  color-scheme:dark;
+}
+html[data-theme=tech] body {background:radial-gradient(ellipse at 9% 20%,#10303980,transparent 58%),#080f13}
+html[data-theme=tech] :is(h1,h2,button,output) {font-family:Oxanium,"Microsoft JhengHei",sans-serif}
+html[data-theme=tech] h1 {color:#fcee0a;font-weight:750}
+html[data-theme=tech] .shell {
+  background:#181f23 url("../cyberpunk-assets/brushed-metal.png"); border:0; border-radius:0;
+  --aug-tl:25px;--aug-tr:8px;--aug-br:28px;--aug-bl:8px;--aug-border-all:1px;--aug-border-bg:#547880;
+  filter:drop-shadow(0 12px 20px #0009);
+}
+html[data-theme=tech] .bench {border-image:url("night-view-edge.svg") 64 / 64px / 12px stretch}
+html[data-theme=tech] .modes button {border-radius:0; --aug-tr:12px;--aug-bl:8px;--aug-border-all:1px;--aug-border-bg:#547880}
+html[data-theme=tech] #reverse {--aug-tl:5px;--aug-br:13px;--aug-border-all:1px;--aug-border-bg:#86acb0}
+html[data-theme=tech] button:focus-visible {outline-offset:-5px; outline-color:#ed838f}
+@media(max-width:680px) {
+  main {padding:14px 8px}
+  .shell {padding:10px}
+  .bench {grid-template-columns:1fr}
+  .modes {gap:4px; margin-bottom:10px}
+  .modes button {flex-direction:column; gap:1px; padding:5px 2px; font-size:.86rem}
+  .modes svg {height:21px}
+  .map-head,.map-foot {padding:8px}
+  #spaceMap {aspect-ratio:1.2}
+  #cameraTools {width:100%}
+  #cameraTools button {font-size:.82rem;padding:5px;flex:auto}
+  .map h2 {font-size:.96rem}
+  aside {display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px;border-left:0;border-top:1px solid var(--border)}
+  #endView {order:3}
+  aside output {font-size:1.18rem}
+  aside p,#hint {font-size:.85rem}
+  h2 {font-size:1rem}
+}
+@media(orientation:landscape) and (max-height:500px) and (min-width:600px) {
+  main {padding-block:6px}
+  .bench {grid-template-columns:minmax(0,1.5fr) minmax(215px,1fr)}
+  #fieldMap,#spaceMap {height:52vh}
+  .map-head,.map-foot {padding:4px 8px}
+  #cameraTools button {font-size:.8rem;padding-inline:6px}
+  aside {display:flex; border-top:0;border-left:1px solid var(--border); padding:9px 16px; gap:8px}
+  #endView svg {height:48px}
+  .modes {margin-bottom:8px}
+}

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en" data-page="electric-field">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-en="Electric field visualization · YD Physics" data-zh="電場可視化 · YD Physics">Electric field visualization · YD Physics</title>
+  <meta property="og:title" content="Electric field visualization · 電場可視化">
+  <meta property="og:description" content="Vary the voltage and separation of parallel plates to explore a uniform electric field. 改變平行板的電壓和板距，觀察均勻電場。">
+  <meta property="og:image" content="https://ydss-lku.github.io/physim/assets/share/electric-field.png">
+  <link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css">
+  <link rel="stylesheet" href="assets/author-credit.css">
+  <link rel="stylesheet" href="assets/electric-field.css">
+  <script src="assets/night-theme.js"></script>
+  <script src="assets/language-copy.js"></script>
+  <script src="assets/language.js"></script>
+  <script defer src="assets/electric-field.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <a href="electricity-and-magnetism.html">EM01 · Electrostatics <small lang="zh-HK">EM01 · 靜電學</small></a>
+    <h1>Electric field visualization <small lang="zh-HK">電場可視化</small></h1>
+  </header>
+  <section class="instrument">
+    <figure>
+      <div class="view-header">
+        <h2>Parallel plates <small lang="zh-HK">平行金屬板</small></h2>
+        <div class="views" role="group" data-lab-localized>
+          <button type="button" id="view-2d" aria-pressed="true">2D</button>
+          <button type="button" id="view-3d" aria-pressed="false">3D</button>
+        </div>
+      </div>
+      <svg id="apparatus" viewBox="0 0 620 362" role="img" aria-labelledby="diagram-title diagram-description" data-lab-localized>
+        <title id="diagram-title">Electric field between parallel plates</title>
+        <desc id="diagram-description"></desc>
+        <defs>
+          <linearGradient id="metal"><stop stop-color="#7d8c94"/><stop offset=".28" stop-color="#c8d2d4"/><stop offset=".46" stop-color="#e6ecea"/><stop offset=".68" stop-color="#9eafb6"/><stop offset="1" stop-color="#72848c"/></linearGradient>
+          <pattern id="plate-grain" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 1H5" stroke="#46545d" stroke-opacity=".12" stroke-width=".7"/></pattern>
+        </defs>
+        <g id="flat-view">
+        <g id="leads" fill="none" stroke-width="3"></g>
+        <g id="field-lines" class="field-lines"></g>
+        <g id="plates"></g>
+        <g id="dimension"></g>
+        </g>
+        <g id="spatial-view"></g>
+      </svg>
+      <div id="orbit-tools" hidden data-lab-localized>
+        <span id="orbit-hint"></span>
+        <button type="button" id="home-view"></button>
+      </div>
+      <figcaption>Ideal plates · Edge effects neglected <small lang="zh-HK">理想平行板模型 · 忽略邊緣效應</small></figcaption>
+    </figure>
+    <aside>
+      <section class="meter">
+        <h2>Electric field strength <small lang="zh-HK">電場強度</small></h2>
+        <div class="reading"><output id="strength" for="voltage gap">150</output> <span>V/m</span></div>
+        <div class="formula"><i>E</i> = |Δ<i>V</i>| / <i>d</i></div>
+      </section>
+      <div class="variable">
+        <div class="row"><label for="voltage">Applied voltage <small lang="zh-HK">外加電壓</small></label><output for="voltage" id="voltage-value"></output></div>
+        <input type="range" id="voltage" min="-12" max="12" step="1" value="6">
+        <div class="ends"><span>−12 V</span><span>0</span><span>+12 V</span></div>
+        <label class="hold"><input id="hold-voltage" type="checkbox"> <span>Fix voltage <small lang="zh-HK">固定電壓</small></span></label>
+      </div>
+      <div class="variable">
+        <div class="row"><label for="gap">Plate separation <small lang="zh-HK">板距</small></label><output for="gap" id="gap-value"></output></div>
+        <input type="range" id="gap" min="2" max="8" step="0.5" value="4">
+        <div class="ends"><span>2 cm</span><span>8 cm</span></div>
+        <label class="hold"><input id="hold-gap" type="checkbox"> <span>Fix separation <small lang="zh-HK">固定板距</small></span></label>
+      </div>
+      <button type="button" id="reset">Reset <small lang="zh-HK">重設</small></button>
+    </aside>
+  </section>
+  <!-- shared-footer -->
+<footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
+<!-- /shared-footer -->
+</main>
+<!-- shared-navigation -->
+<script>
+(()=>{const data= [["1 Heat and Gases · 熱和氣體","heat-and-gases.html",[["HG07 · Kinetic Theory 分子運動論",[["kinetic-theory.html","Open simulation → Kinetic Theory"]]]]],["2 Force and Motion · 力與運動","force-and-motion.html",[["ME01 · Motion 運動",[["me01-ticker-tape-timer.html","Ticker Tape Timer 打點計時器"],["me01-light-gate.html","Light Gate 光閘"]]],["ME02 · Motion Graphs 運動線圖",[["instantaneous-velocity.html","Instantaneous Velocity 瞬時速度"],["motion-graph-practice.html","Motion Graph Practice 運動線圖練習"]]],["ME04 · Newton’s Laws 牛頓定律",[["newton-second-law.html","Newton’s second law of motion 牛頓運動第二定律"],["falling-with-air-resistance.html","Falling with air resistance 空氣阻力下的下落運動"]]],["ME09 · Projectile Motion 拋體運動",[["projectile-motion.html","Projectile motion 斜拋運動"]]]]],["3 Wave Motion · 波動","wave-motion.html",[["OP01 · Reflection and Refraction 反射與折射",[["pinhole-camera.html","Pinhole Camera 針孔相機"],["laws-of-reflection.html","Laws of Reflection 反射定律"],["mirror-image.html","Mirror Image 1 平面鏡成像 1"],["mirror-rotation.html","Mirror Rotation 旋轉平面鏡"],["mirror-image-2.html","Mirror Image 2 平面鏡成像 2"],["cyrus.html","Reflection and Refraction · Designed by Cyrus Cheung"],["snells-law.html","Snell’s Law 斯涅爾定律"]]]]],["4 Electricity and Magnetism · 電與磁","electricity-and-magnetism.html",[["EM01 · Electrostatics 靜電學",[["electric-field.html","Electric field visualization 電場可視化"]]],["S2 · Unit 8 Making Use of Electricity 電的應用",[["s2-circuit-board.html","Circuit workbench 電路實驗板"]]],["EM04 · Electromagnetism 電磁學",[["magnetic-field.html","Magnetic fields 磁場模擬"]]]]],["5 Radioactivity and Nuclear Energy · 放射現象與核能","radioactivity-and-nuclear-energy.html",[["RA02 · Radioactive Decay 放射性衰變",[["radioactive-decay.html","Radioactive Decay Simulation 放射性衰變模擬"]]]]],["E2 Atomic World · 微觀世界","atomic-world.html",[["AW03 · Probing into the Nanoscale 探索納米世界",[["rayleigh-criterion.html","Rayleigh Criterion 瑞利判據"]]]]],["E3 Energy and Use of Energy · 能量和能源的使用","energy-and-use-of-energy.html",[["EU01 · Lighting 照明",[["eu01-doping.html","Doping silicon · 硅的摻雜"],["eu01-pn-junction.html","Formation of a p–n junction · p–n 結的形成"],["eu01-led.html","How an LED emits light · 發光二極管如何發光"]]],["EU04 · Energy sources 能源",[["eu04-wind-turbine.html","Wind turbine 風力發電機"],["eu04-hydroelectric-turbine.html","Hydroelectric turbine 水力發電機"]]]]],["Mathematics · 數學補充","mathematics.html",[["M2 · Calculus 微積分",[["m2-differentiation-principle.html","Differentiation 微分原理"],["m2-integration-principle.html","Integration 積分原理"]]]]],["S1 Science · 中一科學","s1-science.html",[["Vertical section diagrams · 縱切面圖",[["s1-vertical-sections.html","Laboratory apparatus · 實驗室儀器"]]],["Separating mixtures · 分離混合物",[["seawater-distillation.html","Seawater distillation · 海水蒸餾實驗"]]]]]],file=location.pathname.split('/').pop()||'index.html',host=document.createElement('lab-navigation');document.body.prepend(host);const root=host.attachShadow({mode:'open'});root.innerHTML=`<style>:host{display:block;position:relative;z-index:2;color:#283b33;background:#f4f3eb;border-bottom:1px solid #c9d0c3;font:15px/1.45 system-ui,sans-serif}nav,section{max-width:1080px;margin:auto;padding:7px 12px}nav{display:flex;justify-content:space-between;align-items:center;gap:5px}a{color:#185542}nav a,button,select{font:inherit;border-radius:7px;padding:9px;text-decoration:none}button{color:white;background:#365747;border:0;cursor:pointer}select{width:100%;margin:4px 0;color:#26372f;background:white}section{max-height:65vh;overflow:auto}section a{display:block;padding:7px}strong{display:block;margin-top:9px}</style><nav><a href="index.html">⌂ Home 首頁</a><button aria-expanded="false" aria-controls="menu">Simulations 模擬目錄 ▾</button></nav><section hidden id="menu"><label>Topic 選擇課題<select></select></label><div></div></section>`;const q=s=>root.querySelector(s),sel=q('select'),menu=q('section'),btn=q('button');data.forEach(([n],i)=>sel.add(new Option(n,i)));sel.selectedIndex=Math.max(0,data.findIndex(([,u,g])=>u===file||g.some(([,ls])=>ls.some(([l])=>l===file))));function render(){let box=q('section div');box.replaceChildren();function link(u,n){let a=document.createElement('a');a.href=u;a.textContent=(u===file?'✓ ':'')+n;if(u===file)a.setAttribute('aria-current','page');box.append(a)}let [,,g]=data[sel.selectedIndex];if(!g.length)box.textContent='No simulations yet · 暫未有模擬';for(let [n,ls] of g){let h=document.createElement('strong');h.textContent=n;box.append(h);ls.forEach(pair=>link(...pair))}}installThemes(host,root,btn);sel.onchange=render;render();btn.onclick=()=>{menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',String(!menu.hidden))};root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){btn.click();btn.focus()}})})();
+</script>
+<!-- /shared-navigation -->
+</body>
+</html>
