@@ -581,11 +581,11 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       byId('mirrorFace').setAttribute('d',spatial?'M'+left+' L'+right+' l'+up.x+' '+up.y+' L'+(left[0]+up.x)+' '+(left[1]+up.y)+' Z':'');
       byId('sourceAngle').textContent = degrees.toFixed(1)+'°';
       byId('topGrip').setAttribute('d',spatial?'M'+(left[0]+up.x)+' '+(left[1]+up.y)+' L'+(right[0]+up.x)+' '+(right[1]+up.y):'');
-      const halfThickness = spatial ? 0 : Number(byId('mirror').getAttribute('stroke-width')) / 2;
+      // Both views use the same mirror plane. Stroke width only affects drawing.
       const normalOffset = (x-320)*nx + (y-mirrorY)*ny;
       const along = (x-320)*ny - (y-mirrorY)*nx;
-      const inside = level<=ceiling && Math.abs(normalOffset)<=halfThickness+1e-7 && Math.abs(along)<=halfLength;
-      const distance = Math.abs(dot)>1e-9 ? (-Math.sign(dot)*halfThickness-normalOffset)/dot : Infinity;
+      const inside = level<=ceiling && Math.abs(normalOffset)<=1e-7 && Math.abs(along)<=halfLength;
+      const distance = Math.abs(dot)>1e-9 ? -normalOffset/dot : Infinity;
       const contactHeight=level+distance*slope;
       const floorLimit=slope<0 ? -level/slope : Infinity;
       const hit = contactHeight>=-1e-6 && contactHeight<=ceiling+1e-6 && !inside && distance >= 0 && Number.isFinite(distance) &&
