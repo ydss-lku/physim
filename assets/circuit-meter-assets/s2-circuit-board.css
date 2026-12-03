@@ -89,3 +89,6 @@ html[data-style=tech] #finish-time{color:#77f5ef;text-shadow:0 0 12px #2fe9ef55}
 html[data-style=tech] #rankings .your-result{color:#fcee0a}
 @media(prefers-reduced-motion:no-preference){#challenge-win[open] #finish-time,#challenge-start:not([hidden]) button{animation:score-reveal .4s ease-out both}@keyframes score-reveal{from{opacity:.2;transform:translateY(.2em) scale(.92)}to{opacity:1;transform:none}}}
 #challenge-win .great-job{position:relative;left:50%;top:auto;width:max-content;font-size:clamp(2rem,5vw,4rem);margin-block:.2em .35em}
+
+html[data-page=s2-circuit-board]:is([data-theme=tech],[data-style=tech]) #bench-app .mast h1{color:#fcee0a;font-family:Oxanium,system-ui,sans-serif;font-weight:750;letter-spacing:-.025em}
+.mast .designer-byline{margin:.25em 0 0;color:var(--ink);font-size:.95rem}
