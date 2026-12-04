@@ -5,7 +5,7 @@ const {pick} = window.labLanguage;
 const el = id => document.getElementById(id);
 const tools = {
   use:['Use','操作','Tap the switch to open or close it. Tap a bulb to loosen or refit it.','點選開關以開合電路；點選燈泡以扭鬆或裝回。','M9 15V5a2 2 0 0 1 4 0v6l3-1 6 3-2 8H12l-7-7 2-2z'],
-  wire:['Wire','導線','Tap a slot between two posts to fit a wire.','點選兩接點之間的位置插上導線。','M2 12h26 M2 8v8 M28 8v8'],
+  wire:['Wire','導線','','點選兩接點之間的位置插上導線。','M2 12h26 M2 8v8 M28 8v8'],
   ammeter:['Ammeter','安培計','Fit the ammeter in series in a slot.','點選插位，將安培計串聯接入電路。','M0 12h6m18 0h6 M6 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M11 17l4-10 4 10m-6-4h4'],
   voltmeter:['Voltmeter','伏特計','Tap a component to measure across it, or tap an empty slot.','點選元件以量度兩端電壓，亦可點選空插位。','M0 12h6m18 0h6 M6 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M11 7l4 10 4-10'],
   resistor:['Resistor','電阻器','Tap a slot to fit or select a resistor, then choose its resistance.','點選插位裝上或選取電阻器，再選擇阻值。','M0 12h7v-4h16v8H7v-4m16 0h7'],
