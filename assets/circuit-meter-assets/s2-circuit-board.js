@@ -394,7 +394,7 @@ function render() {
  const target=parts[selectedResistor]?.type==='resistor'?slots.find(s=>s.id===selectedResistor):null;
  el('resistance-label').textContent=pick('Resistance','阻值')+(target?' · '+post(target.a)+'–'+post(target.b):'');
  if(target) resistance.value=String(parts[selectedResistor].ohms);
- for(const [id,en,zh] of [['current','Conventional current','傳統電流方向'],['electron','Electron flow','電子移動方向']]){
+ for(const [id,en,zh] of [['current','Show Current','傳統電流方向'],['electron','Electron Flow','電子移動方向']]){
    const button=el(id);
    button.textContent=pick(en,zh);
    button.setAttribute('aria-pressed',String(directionMode===id));
