@@ -680,3 +680,222 @@ footer[data-author-credit] {
 [hidden] {
   display: none !important;
 }
+
+/* FBD Practice Workbench Components */
+.scenario-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  padding: 8px 10px;
+}
+
+.scenario-pill {
+  min-width: 34px;
+  min-height: 36px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+html[data-theme="tech"] .scenario-pill,
+html[data-theme="tech"] .palette-grid button,
+html[data-theme="tech"] .dir-pad button,
+html[data-theme="tech"] .placed-item,
+html[data-theme="tech"] .mag-mini button,
+html[data-theme="tech"] .remove-btn {
+  border-radius: 2px;
+}
+
+.scenario-pill:hover {
+  border-color: var(--accent);
+  background: var(--panel-alt);
+}
+
+.scenario-pill.is-done {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.scenario-pill.is-needs-fix {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--warn);
+}
+
+.scenario-pill[aria-current="step"] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.palette-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.palette-grid button {
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+}
+
+.palette-grid button:hover {
+  border-color: var(--accent);
+  background: var(--panel-alt);
+}
+
+.palette-grid button[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+}
+
+.dir-pad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dir-pad button {
+  min-height: 40px;
+  padding: 5px 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.dir-pad button:hover {
+  border-color: var(--accent);
+  background: var(--panel-alt);
+}
+
+.dir-pad button[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+}
+
+.placed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.placed-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  font-size: 0.82rem;
+}
+
+.placed-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.placed-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mag-mini {
+  display: inline-flex;
+  gap: 3px;
+  flex: 0 0 auto;
+}
+
+.mag-mini button,
+.remove-btn {
+  min-height: 30px;
+  min-width: 28px;
+  padding: 2px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.mag-mini button[aria-pressed="true"] {
+  background: var(--action);
+  color: var(--on-action);
+  border-color: var(--action);
+}
+
+.remove-btn:hover {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.score-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.score-progress {
+  height: 6px;
+  background: var(--panel-alt);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.score-progress > div {
+  height: 100%;
+  background: var(--ok);
+  transition: width 0.2s ease;
+}
+
+@media (max-width: 780px) {
+  .scenario-pill,
+  .palette-grid button,
+  .dir-pad button,
+  .mag-mini button,
+  .remove-btn {
+    min-height: 44px;
+    min-width: 40px;
+  }
+}

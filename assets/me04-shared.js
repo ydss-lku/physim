@@ -88,7 +88,9 @@
       const ly = (opts.labelY != null ? opts.labelY : y2 + (opts.labelDy || 0)).toFixed(1);
       const anchor = opts.labelAnchor || 'middle';
       const fontSize = opts.fontSize || 13;
-      const approxW = Math.max(28, opts.label.length * (fontSize * 0.56) + 12);
+      const cjkCount = (opts.label.match(/[\u3400-\u9fff]/g) || []).length;
+      const asciiCount = opts.label.length - cjkCount;
+      const approxW = Math.max(28, asciiCount * (fontSize * 0.58) + cjkCount * (fontSize * 1.02) + 14);
       const pillH = fontSize + 8;
       let rx = Number(lx) - approxW / 2;
       if (anchor === 'start') rx = Number(lx) - 5;
