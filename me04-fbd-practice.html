@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en" data-page="me04-fbd-practice">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-en="Free-Body Diagram Interactive Practice · YD Physics" data-zh="隔離體圖互動練習 · YD Physics">Free-Body Diagram Interactive Practice · YD Physics</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="YD Physics">
+  <meta property="og:title" content="Free-Body Diagram Interactive Practice · 隔離體圖互動練習 | YD Physics">
+  <meta property="og:description" content="Master free-body diagrams across 12 curated HKDSE scenarios with instant misconception diagnostics and relative-length checking. 透過 12 題精選 HKDSE 情境掌握隔離體圖，即時診斷常見迷思與箭號長度比例。">
+  <meta property="og:url" content="https://ydss-lku.github.io/physim/me04-fbd-practice.html">
+  <meta property="og:image" content="https://ydss-lku.github.io/physim/assets/share/me04-fbd-practice.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Free-Body Diagram Interactive Practice — YD Physics">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Free-Body Diagram Interactive Practice · 隔離體圖互動練習 | YD Physics">
+  <meta name="twitter:description" content="Master free-body diagrams across 12 curated HKDSE scenarios with instant misconception diagnostics and relative-length checking. 透過 12 題精選 HKDSE 情境掌握隔離體圖，即時診斷常見迷思與箭號長度比例。">
+  <meta name="twitter:image" content="https://ydss-lku.github.io/physim/assets/share/me04-fbd-practice.png">
+  <link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css">
+  <link rel="stylesheet" href="assets/author-credit.css">
+  <link rel="stylesheet" href="assets/me04-common.css">
+  <script src="assets/night-theme.js"></script>
+  <script src="assets/language-copy.js"></script>
+  <script src="assets/language.js"></script>
+  <script defer src="assets/control-icons.js"></script>
+  <script defer src="assets/me04-shared.js"></script>
+  <script defer src="assets/me04-fbd-practice-model.js"></script>
+  <script defer src="assets/me04-fbd-practice.js"></script>
+</head>
+<body>
+<main>
+  <header class="page-head">
+    <a href="force-and-motion.html">ME04 · Newton’s Laws <small lang="zh-HK">ME04 · 牛頓定律</small></a>
+    <h1>Free-Body Diagram Interactive Practice <small lang="zh-HK">隔離體圖互動練習</small></h1>
+  </header>
+
+  <section class="instrument">
+    <aside class="controls-rail">
+      <div class="control-group">
+        <h2 class="group-title">Progress &amp; Streak <small lang="zh-HK">掌握進度與連對</small></h2>
+        <div id="scoreBar" data-lab-localized></div>
+      </div>
+
+      <div class="control-group">
+        <h2 class="group-title">1. Force Type <small lang="zh-HK">1. 選擇力類型</small></h2>
+        <div id="typePalette" class="palette-grid" data-lab-localized></div>
+
+        <h2 class="group-title" style="margin-top:4px">2. Direction <small lang="zh-HK">2. 選擇方向</small></h2>
+        <div id="dirPad" class="dir-pad" data-lab-localized></div>
+
+        <h2 class="group-title" style="margin-top:4px">3. Arrow Length <small lang="zh-HK">3. 相對長度</small></h2>
+        <div id="magPicker" class="preset-row" data-lab-localized></div>
+
+        <button type="button" id="addArrow" class="action-btn primary">+ Add / Update Arrow <small lang="zh-HK">+ 加入／更新箭號</small></button>
+      </div>
+
+      <div class="control-group">
+        <div class="var-row">
+          <h2 class="group-title">Placed Forces <small lang="zh-HK">已加入的力</small></h2>
+          <button type="button" id="clearAll" class="remove-btn" style="padding:2px 8px">Clear <small lang="zh-HK">清空</small></button>
+        </div>
+        <div id="placedList" class="placed-list" data-lab-localized></div>
+      </div>
+
+      <div class="control-group rail-push-bottom">
+        <button type="button" id="checkBtn" class="action-btn primary">Check FBD <small lang="zh-HK">核對隔離體圖</small></button>
+        <div class="preset-row">
+          <button type="button" id="hintBtn" class="ui-btn">Hint <small lang="zh-HK">提示</small></button>
+          <button type="button" id="revealBtn" class="ui-btn">Model Answer <small lang="zh-HK">標準答案</small></button>
+        </div>
+        <button type="button" id="nextBtn" class="ui-btn">Next Scenario → <small lang="zh-HK">下一情境 →</small></button>
+      </div>
+    </aside>
+
+    <div class="stage-col">
+      <div class="scenario-strip" id="scenarioStrip" data-lab-localized></div>
+
+      <div class="status-banner" id="statusBanner" data-lab-localized></div>
+
+      <section class="figure-card">
+        <div class="figure-head">
+          <h2 id="sceneTitle" data-lab-localized>Scenario 1 · Stationary Book on Table</h2>
+          <div class="legend-row" id="legendRow" data-lab-localized></div>
+        </div>
+        <div id="promptText" style="font-size:0.92rem;font-weight:600;color:var(--ink)" data-lab-localized></div>
+        <svg id="apparatus" class="svg-frame" viewBox="0 0 740 305" role="img" aria-label="Scenario setup and interactive free-body diagram workspace" data-lab-localized></svg>
+      </section>
+
+      <div class="drawers">
+        <details class="drawer">
+          <summary>4 Golden HKDSE FBD Rules <small lang="zh-HK">繪畫隔離體圖四大法則</small></summary>
+          <div class="drawer-body" id="rulesBody" data-lab-localized></div>
+        </details>
+        <details class="drawer">
+          <summary>12-Scenario Mastery Tracker <small lang="zh-HK">十二情境掌握清單</small></summary>
+          <div class="drawer-body" id="trackerBody" data-lab-localized></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- shared-footer -->
+<footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
+<!-- /shared-footer -->
+</main>
+<!-- shared-navigation -->
+<script>
+(()=>{const data= [["1 Heat and Gases · 熱和氣體","heat-and-gases.html",[["HG07 · Kinetic Theory 分子運動論",[["kinetic-theory.html","Open simulation → Kinetic Theory"]]]]],["2 Force and Motion · 力與運動","force-and-motion.html",[["ME01 · Motion 運動",[["me01-ticker-tape-timer.html","Ticker Tape Timer 打點計時器"],["me01-light-gate.html","Light Gate 光閘"]]],["ME02 · Motion Graphs 運動線圖",[["instantaneous-velocity.html","Instantaneous Velocity 瞬時速度"],["motion-graph-practice.html","Motion Graph Practice 運動線圖練習"]]],["ME04 · Newton’s Laws 牛頓定律",[["newton-second-law.html","Newton’s second law of motion 牛頓運動第二定律"],["falling-with-air-resistance.html","Falling with air resistance 空氣阻力下的下落運動"],["me04-friction.html","Static & kinetic friction 靜摩擦力與動摩擦力"],["me04-third-law.html","Newton’s third law 牛頓第三定律"],["me04-connected-bodies.html","Connected bodies & internal forces 連接體與內力"],["me04-lift-apparent-weight.html","Apparent weight in a lift 升降機內的視重"],["me04-inertia-first-law.html","Newton’s first law & inertia 牛頓第一定律與慣性"],["me04-fbd-practice.html","Free-body diagram practice 隔離體圖互動練習"]]],["ME09 · Projectile Motion 拋體運動",[["projectile-motion.html","Projectile motion 斜拋運動"]]]]],["3 Wave Motion · 波動","wave-motion.html",[["OP01 · Reflection and Refraction 反射與折射",[["pinhole-camera.html","Pinhole Camera 針孔相機"],["laws-of-reflection.html","Laws of Reflection 反射定律"],["mirror-image.html","Mirror Image 1 平面鏡成像 1"],["mirror-rotation.html","Mirror Rotation 旋轉平面鏡"],["mirror-image-2.html","Mirror Image 2 平面鏡成像 2"],["cyrus.html","Reflection and Refraction · Designed by Cyrus Cheung"],["snells-law.html","Snell’s Law 斯涅爾定律"]]]]],["4 Electricity and Magnetism · 電與磁","electricity-and-magnetism.html",[["EM01 · Electrostatics 靜電學",[["electric-field.html","Electric field visualization 電場可視化"]]],["S2 · Unit 8 Making Use of Electricity 電的應用",[["s2-circuit-board.html","Circuit workbench 電路實驗板"]]],["EM04 · Electromagnetism 電磁學",[["magnetic-field.html","Magnetic fields 磁場模擬"]]]]],["5 Radioactivity and Nuclear Energy · 放射現象與核能","radioactivity-and-nuclear-energy.html",[["RA02 · Radioactive Decay 放射性衰變",[["radioactive-decay.html","Radioactive Decay Simulation 放射性衰變模擬"]]]]],["E2 Atomic World · 微觀世界","atomic-world.html",[["AW03 · Probing into the Nanoscale 探索納米世界",[["rayleigh-criterion.html","Rayleigh Criterion 瑞利判據"]]]]],["E3 Energy and Use of Energy · 能量和能源的使用","energy-and-use-of-energy.html",[["EU01 · Lighting 照明",[["eu01-doping.html","Doping silicon · 硅的摻雜"],["eu01-pn-junction.html","Formation of a p–n junction · p–n 結的形成"],["eu01-led.html","How an LED emits light · 發光二極管如何發光"]]],["EU04 · Energy sources 能源",[["eu04-wind-turbine.html","Wind turbine 風力發電機"],["eu04-hydroelectric-turbine.html","Hydroelectric turbine 水力發電機"]]]]],["Mathematics · 數學補充","mathematics.html",[["M2 · Calculus 微積分",[["m2-differentiation-principle.html","Differentiation 微分原理"],["m2-integration-principle.html","Integration 積分原理"]]]]],["S1 Science · 中一科學","s1-science.html",[["Vertical section diagrams · 縱切面圖",[["s1-vertical-sections.html","Laboratory apparatus · 實驗室儀器"]]],["Separating mixtures · 分離混合物",[["seawater-distillation.html","Seawater distillation · 海水蒸餾實驗"]]]]]],file=location.pathname.split('/').pop()||'index.html',host=document.createElement('lab-navigation');document.body.prepend(host);const root=host.attachShadow({mode:'open'});root.innerHTML=`<style>:host{display:block;position:relative;z-index:2;color:#283b33;background:#f4f3eb;border-bottom:1px solid #c9d0c3;font:15px/1.45 system-ui,sans-serif}nav,section{max-width:1080px;margin:auto;padding:7px 12px}nav{display:flex;justify-content:space-between;align-items:center;gap:5px}a{color:#185542}nav a,button,select{font:inherit;border-radius:7px;padding:9px;text-decoration:none}button{color:white;background:#365747;border:0;cursor:pointer}select{width:100%;margin:4px 0;color:#26372f;background:white}section{max-height:65vh;overflow:auto}section a{display:block;padding:7px}strong{display:block;margin-top:9px}</style><nav><a href="index.html">⌂ Home 首頁</a><button aria-expanded="false" aria-controls="menu">Simulations 模擬目錄 ▾</button></nav><section hidden id="menu"><label>Topic 選擇課題<select></select></label><div></div></section>`;const q=s=>root.querySelector(s),sel=q('select'),menu=q('section'),btn=q('button');data.forEach(([n],i)=>sel.add(new Option(n,i)));sel.selectedIndex=Math.max(0,data.findIndex(([,u,g])=>u===file||g.some(([,ls])=>ls.some(([l])=>l===file))));function render(){let box=q('section div');box.replaceChildren();function link(u,n){let a=document.createElement('a');a.href=u;a.textContent=(u===file?'✓ ':'')+n;if(u===file)a.setAttribute('aria-current','page');box.append(a)}let [,,g]=data[sel.selectedIndex];if(!g.length)box.textContent='No simulations yet · 暫未有模擬';for(let [n,ls] of g){let h=document.createElement('strong');h.textContent=n;box.append(h);ls.forEach(pair=>link(...pair))}}installThemes(host,root,btn);sel.onchange=render;render();btn.onclick=()=>{menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',String(!menu.hidden))};root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){btn.click();btn.focus()}})})();
+</script>
+<!-- /shared-navigation -->
+</body>
+</html>
