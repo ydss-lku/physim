@@ -111,7 +111,18 @@
     .tutorialRay{stroke-dasharray:1;animation:traceRefraction 3s linear infinite}@keyframes traceRefraction{0%{stroke-dashoffset:1}75%,100%{stroke-dashoffset:0}}@media(prefers-reduced-motion:reduce){.tutorialRay{animation:none}}#imageSideTint,#imageSideLabel{display:none;position:fixed;pointer-events:none;z-index:9}
 main.image-side:not([data-topic="refraction"]) #imageSideTint{display:block;inset:0;background:var(--ray-colour);opacity:.15;mix-blend-mode:normal;backdrop-filter:sepia(1)}
 main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bottom:12px;left:12px;color:color-mix(in srgb,var(--ray-colour) 78%,black);background:#fff9;padding:3px 7px;font:bold 13px system-ui;letter-spacing:.08em}
-</style>
+    #hitLock{position:absolute;z-index:2;transform:translate(-50%,-50%);width:40px;height:40px;padding:5px;background:transparent;border:none;cursor:pointer;touch-action:manipulation}
+    #hitLock svg{display:block;width:30px;height:30px;color:#d2ebff;background:#132635ed;border:1px solid #8ab0c9;border-radius:50%;box-sizing:border-box}
+    #hitLock[aria-pressed=true] svg{color:#102433;background:#ffe36b;border-color:#fff2ac}
+    #hitLock:focus-visible{outline:2px solid white;border-radius:50%}
+    main[data-topic=refraction] #hitLock,#hitLock[hidden]{display:none}
+    #angleSwitch{display:none;position:absolute;right:53px;top:6px;border:1px solid #8aa5be;border-radius:4px;background:#132232;color:white;font:600 16px system-ui;height:38px;min-width:48px;cursor:pointer}
+    main:is(:fullscreen,.expanded):not([data-topic=refraction]) #angleSwitch{display:block}
+    #angleSwitch[aria-pressed=true]{background:#ffe36b;color:#132232}
+    #annotations{pointer-events:none;text-anchor:middle;fill:#e0eaf3;paint-order:stroke;stroke:#07111c;stroke-width:3px;stroke-linejoin:round}
+    #annotations path{fill:none;stroke-width:2}
+    #annotations text{dominant-baseline:central}
+  </style>
 </head>
 <body>
   <main aria-label="Simulation area"><svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><filter id="rayGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="640" height="360">
@@ -145,12 +156,20 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         <path id="filament" display="none" fill="none" stroke-width="1.2" stroke-linejoin="round"/>
         <g id="arrows" fill="#ffc2bf"></g>
         <g id="lamp"><circle r="22" fill="transparent"/><g id="sourceDepth" pointer-events="none"></g><g id="palmSides" pointer-events="none"></g><g id="standardSource"><use href="#lampBody"/></g><g id="gauntlet" display="none" stroke="#41242a" stroke-width="1.1" stroke-linejoin="round"><g fill="#b73839"><path d="M-10 -4 L-15 -14 Q-16 -18 -13 -18 L-6 -9 L-9 -22 Q-9 -25 -6 -24 L-2 -11 L-3 -25 Q-2 -28 1 -25 L3 -11 L4 -23 Q6 -26 8 -22 L7 -7 L11 -13 Q15 -15 14 -10 L10 2 L8 9 L6 21 L-6 21 L-8 9 Z"/></g><path fill="#d6a657" d="M-9 -4 L-3 -8 L6 -6 L9 0 L5 8 L-5 9 L-9 3 Z M-6 12 L6 11 L5 18 L-5 19 Z"/><path fill="none" d="M-12 -13 l3 -2 M-8 -17 l4 -1 M-3 -19 h4 M4 -17 h4 M-6 14 l11 -1"/><circle r="4.8" fill="#272932"/><circle id="core" r="3.4" stroke="none"/></g></g>
-        <g id="aimGrip" style="cursor:grab;touch-action:none"><title>Drag to aim through 360°</title><path d="M-23 29 Q0 47 23 29" fill="none" stroke="transparent" stroke-width="17" pointer-events="stroke"/><path d="M-23 29 Q0 47 23 29 M-16 29 L-23 29 L-22 36 M16 29 L23 29 L22 36" fill="none" stroke="#91a7b7" opacity="0.5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g><g id="depthGrip" style="cursor:grab;touch-action:none"><title>Drag to move the source in depth (Z)</title><rect x="-13" y="-11" width="26" height="22" rx="5" fill="#18354c" stroke="#8ddaff"/><text y="5" font-size="14" fill="white">Z</text></g><text pointer-events="none" id="incomingLabel">Incident ray</text>
-        <text pointer-events="none" id="outgoingLabel">Reflected ray</text></g>
+        <g id="aimGrip" style="cursor:grab;touch-action:none"><title>Drag to aim through 360°</title><path d="M-23 29 Q0 47 23 29" fill="none" stroke="transparent" stroke-width="17" pointer-events="stroke"/><path d="M-23 29 Q0 47 23 29 M-16 29 L-23 29 L-22 36 M16 29 L23 29 L22 36" fill="none" stroke="#91a7b7" opacity="0.5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></g><g id="depthGrip" style="cursor:grab;touch-action:none"><title>Drag to move the source in depth (Z)</title><rect x="-13" y="-11" width="26" height="22" rx="5" fill="#18354c" stroke="#8ddaff"/><text y="5" font-size="14" fill="white">Z</text></g>
+        </g>
       </g>
       <g id="dial" display="none" style="touch-action:none" fill="none"><circle r="39" stroke="#8ed275" stroke-width="2"/><g id="arm"><path d="M0 0 H39" stroke="#9fea6e" stroke-width="4"/><circle cx="39" r="9" fill="#9fea6e" stroke="white"/></g><circle r="40" stroke="transparent" stroke-width="22"/><text id="dialValue" y="5" text-anchor="middle" fill="white" stroke="#182018" stroke-width="3" paint-order="stroke" font-size="13"></text></g>
+    </g>
+    <g id="annotations">
+      <g id="angleMarks" display="none">
+        <path id="iArc" stroke="#ffdf79"/><path id="rArc" stroke="#83e4ff"/>
+        <text id="iRead" fill="#ffdf79"/><text id="rRead" fill="#83e4ff"/>
+      </g>
+      <text id="incomingLabel">Incident ray</text><text id="outgoingLabel">Reflected ray</text>
     </g></svg>
-    
+    <button id="angleSwitch" type="button" aria-label="Show angles / 顯示入射角及反射角" title="Show angles / 顯示入射角及反射角" aria-pressed="false">∠ i, r</button>
+    <button type="button" id="hitLock" hidden aria-pressed="false" aria-label="Lock point of incidence / 鎖定入射點"><svg viewBox="0 0 32 32" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"><rect x="9" y="14" width="14" height="11" rx="2"/><path id="shackle" d="M11 14V10a5 5 0 0 1 10 0"/><path d="M16 18v3"/></svg></button>
     <div class="dimensions" role="group" aria-label="View dimension"><button id="view2" aria-pressed="true">2D</button><button id="view3" aria-pressed="false">3D</button></div><div class="frame refraction-canvas" role="region" aria-label="Refraction workspace">
       <svg viewBox="0 0 400 280" aria-label="Light passing between two media">
         
@@ -355,6 +374,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
     const fullButton = document.querySelector('#fullscreen');
     function syncFullscreen() {
       const expanded = Boolean(document.fullscreenElement || simulation.classList.contains('expanded'));
+      requestAnimationFrame(layoutLabels);
       fullButton.title = expanded ? 'Exit full screen' : 'Full screen';
       fullButton.setAttribute('aria-label',fullButton.title);
       document.querySelector('#cornerArrow').setAttribute('d',expanded?'M3 3 L10 10 M5 10 H10 V5':'M10 10 L3 3 M3 8 V3 H8');
@@ -544,20 +564,148 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         path.style.filter=fill==='core'?'drop-shadow(0 0 1px var(--beam-colour))':'';
       });
     }
+    const hitLock=byId('hitLock');
+    let anchor=null, contact=null;
+    function placeLock(){
+      const mark=anchor || contact;
+      hitLock.hidden=!mark;
+      if(!mark)return;
+      const lift=elevation(spatial?mark.height:0);
+      const t=+byId('tilt').value*Math.PI/180;
+      const point=new DOMPoint(320+mark.u*Math.cos(t)+lift.x,+byId('mirrorY').value+mark.u*Math.sin(t)+lift.y).matrixTransform(world.getScreenCTM());
+      const bounds=hitLock.parentElement.getBoundingClientRect();
+      const px=point.x-bounds.left,py=point.y-bounds.top;
+      hitLock.style.left=Math.max(21,Math.min(bounds.width-21,px+(px>bounds.width-55?-29:29)))+'px';
+      hitLock.style.top=Math.max(21,Math.min(bounds.height-21,py+(py<54?27:-27)))+'px';
+    }
+    function setAnchor(mark){
+      anchor=mark;
+      slider.disabled=byId('pitch').disabled=!!mark;
+      byId('aimGrip').style.display=mark?'none':'';
+      hitLock.setAttribute('aria-pressed',String(!!mark));
+      hitLock.title=mark?'Unlock point of incidence / 解除鎖定':'Lock point of incidence / 鎖定入射點';
+      byId('shackle').setAttribute('d','M11 14V10a5 5 0 0 1 10 0'+(mark?'V14':''));
+      selected=null;
+    }
+    hitLock.title=hitLock.getAttribute('aria-label');
+    hitLock.onclick=()=>{setAnchor(anchor?null:contact);draw()};
+    const angleSwitch=byId('angleSwitch');
+    let showAngles=false, optics=null;
+    angleSwitch.onclick=()=>{
+      showAngles=!showAngles;
+      angleSwitch.setAttribute('aria-pressed',String(showAngles));
+      layoutLabels();
+    };
+    // Use screen pixels for upright labels even when the apparatus is rotated.
+    function layoutLabels(){
+      if(!optics || !svg.clientWidth || !svg.clientHeight)return;
+      const bounds=svg.getBoundingClientRect(), matrix=byId('opticalPlane').getScreenCTM();
+      const project=(x,y)=>new DOMPoint(x,y).matrixTransform(matrix);
+      const layer=byId('annotations');
+      layer.setAttribute('transform',DOMMatrix.fromMatrix(svg.getScreenCTM()).inverse().toString().replace(/,/g,' '));
+      const taken=[hitLock,lamp,byId('aimGrip'),angleSwitch,fullButton,document.querySelector('.dimensions')];
+      if(contact)taken.push(...meter.querySelectorAll('text'),byId('guide').querySelector(':scope > text'));
+      const boxes=taken.map(el=>el.getBoundingClientRect()).filter(b=>b.width && b.height);
+      const small=bounds.width<540;
+      const segments=rays.map(([x,y,u,v])=>[project(x,y),project(x+u,y+v)]);
+      const mirrorPath=byId('mirror');
+      const obstacles=[...segments,[0,mirrorPath.getTotalLength()].map(d=>mirrorPath.getPointAtLength(d).matrixTransform(mirrorPath.getScreenCTM()))];
+      function put(id,text,size,choices){
+        const el=byId(id);
+        el.textContent=text;
+        el.setAttribute('font-size',size);
+        const w=el.getComputedTextLength()/2+4,h=size*.65+2;
+        let best=Infinity,pos;
+        for(const [cx,cy] of choices){
+          const x=Math.min(bounds.right-w-5,Math.max(bounds.left+w+5,cx));
+          const y=Math.min(bounds.bottom-h-5,Math.max(bounds.top+h+5,cy));
+          let cost=Math.hypot(x-cx,y-cy);
+          for(const b of boxes)if(x+w>b.left && x-w<b.right && y+h>b.top && y-h<b.bottom)cost+=10000;
+          for(const [a,b] of obstacles){
+            const u=b.x-a.x,v=b.y-a.y;
+            const ux=u/(w+4),vy=v/(h+4);
+            const t=Math.max(0,Math.min(1,((x-a.x)*ux/(w+4)+(y-a.y)*vy/(h+4))/(ux*ux+vy*vy||1)));
+            if(Math.abs(x-a.x-t*u)<w+5 && Math.abs(y-a.y-t*v)<h+5)cost+=300;
+          }
+          if(cost<best){best=cost;pos={x,y}}
+          if(!cost)break;
+        }
+        el.setAttribute('x',pos.x);el.setAttribute('y',pos.y);
+        boxes.push({left:pos.x-w,right:pos.x+w,top:pos.y-h,bottom:pos.y+h});
+      }
+      const visible=showAngles && contact && (document.fullscreenElement || simulation.classList.contains('expanded'));
+      byId('angleMarks').setAttribute('display',visible?'inline':'none');
+      const [A,P]=segments[0];
+      if(visible){
+        // Project a circular arc in the true plane of incidence, including source pitch.
+        const {theta,nx,ny,side,dx,dy,pitch}=optics;
+        const cos=Math.cos(pitch),sin=Math.sin(theta);
+        const N=[nx*side,ny*side];
+        const lift=elevation(-Math.sin(pitch));
+        const T=sin>1e-7?[(-dx*cos+lift.x-N[0]*Math.cos(theta))/sin,(-dy*cos+lift.y-N[1]*Math.cos(theta))/sin]:[N[1],-N[0]];
+        const scale=Math.hypot(matrix.a,matrix.b)||1;
+        const radius=Math.min(39,Math.max(12,Math.hypot(P.x-A.x,P.y-A.y)*.48));
+        for(const [id,sign] of [['i',1],['r',-1]]){
+          function at(a,r){
+            const u=Math.cos(a)*r/scale,v=sign*Math.sin(a)*r/scale;
+            const x=N[0]*u+T[0]*v,y=N[1]*u+T[1]*v;
+            return [P.x+matrix.a*x+matrix.c*y,P.y+matrix.b*x+matrix.d*y];
+          }
+          const path=Array.from({length:29},(_,k)=>at(theta*k/28,radius));
+          byId(id+'Arc').setAttribute('d','M'+path.join(' L'));
+          const choices=[];
+          for(const r of [radius+26,radius+43,radius+60,112,132,155,180]){
+            for(const a of [theta/2,Math.max(theta/2,.52),.84,1.05,1.23,1.37])choices.push(at(a,r));
+          }
+          put(id+'Read',id+' = '+(theta*180/Math.PI).toFixed(1)+'°',small?14:17,choices);
+        }
+      }
+      segments.forEach(([a,b],k)=>{
+        const u=b.x-a.x,v=b.y-a.y,len=Math.hypot(u,v)||1,choices=[];
+        for(const d of [18,32,50,70,95,125,155,190,230]){
+          for(const t of (k?[.58,.72,.4,.84,.22]:[.48,.33,.64,.78,.18])){
+            for(const side of [1,-1])choices.push([a.x+t*u-side*v*d/len,a.y+t*v+side*u*d/len]);
+          }
+        }
+        if(contact){
+          const mid=project(0,0),n=project(optics.nx,optics.ny);
+          const side=(x,y)=>(x-P.x)*(n.y-mid.y)-(y-P.y)*(n.x-mid.x);
+          const end=k?b:a;
+          const direction=Math.sign(side(end.x,end.y));
+          if(direction)choices.sort((p,q)=>Number(side(...q)*direction>0)-Number(side(...p)*direction>0));
+        }
+        put(k?'outgoingLabel':'incomingLabel',k?'Reflected ray':'Incident ray',small?10.5:12,choices);
+      });
+    }
     function draw() {
       const x = +byId('sx').value, y = +byId('sy').value;
-      const degrees = +slider.value, tilt = +byId('tilt').value;
-      const rad = Math.PI / 180;
-      const dx = Math.sin(degrees*rad), dy = -Math.cos(degrees*rad);
-      const nx = -Math.sin(tilt*rad), ny = Math.cos(tilt*rad);
-      const dot = dx*nx + dy*ny;
-      const mirrorY = +byId('mirrorY').value;
-      const halfLength = +byId('mirrorLength').value / 2;
+      const tilt=+byId('tilt').value, rad=Math.PI/180;
+      const nx=-Math.sin(tilt*rad), ny=Math.cos(tilt*rad);
+      const mirrorY=+byId('mirrorY').value;
+      let degrees=+slider.value, pitch=spatial?+byId('pitch').value*rad:0;
+      let lockedDistance;
+      if(anchor){
+        // Preserve the physical offset from the mirror centre, even when resized.
+        const span=byId('mirrorLength'),height=byId('mirrorHeight');
+        if(+span.value<2*Math.abs(anchor.u))span.value=Math.ceil(2*Math.abs(anchor.u)-1e-7);
+        if(+height.value<anchor.height)height.value=Math.ceil(anchor.height-1e-7);
+        const vx=320+anchor.u*ny-x,vy=mirrorY-anchor.u*nx-y;
+        lockedDistance=Math.hypot(vx,vy);
+        degrees=Math.atan2(vx,-vy)/rad;
+        slider.value=degrees;
+        if(spatial){
+          pitch=Math.atan2(anchor.height-(+byId('sourceHeight').value),Math.hypot(vx,vy));
+          byId('pitch').value=pitch/rad;
+        }
+      }
+      const dx=Math.sin(degrees*rad),dy=-Math.cos(degrees*rad);
+      const dot=dx*nx+dy*ny;
+      const halfLength=+byId('mirrorLength').value/2;
       byId('mirror').setAttribute('d','M'+(320-halfLength)+' 180 H'+(320+halfLength));
       const left=[320-halfLength*ny,mirrorY+halfLength*nx];
       const right=[320+halfLength*ny,mirrorY-halfLength*nx];
       const level=spatial?+byId('sourceHeight').value:0, ceiling=+byId('mirrorHeight').value;
-      const pitch=spatial?+byId('pitch').value*rad:0;
+
       const slope=Math.tan(pitch);
       byId('pitchValue').textContent=(pitch/rad).toFixed(1)+'°';
       const offset=elevation(spatial?level:0);
@@ -585,15 +733,16 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       const normalOffset = (x-320)*nx + (y-mirrorY)*ny;
       const along = (x-320)*ny - (y-mirrorY)*nx;
       const inside = level<=ceiling && Math.abs(normalOffset)<=1e-7 && Math.abs(along)<=halfLength;
-      const distance = Math.abs(dot)>1e-9 ? -normalOffset/dot : Infinity;
+      const distance = lockedDistance ?? (Math.abs(dot)>1e-9 ? -normalOffset/dot : Infinity);
       const contactHeight=level+distance*slope;
       const floorLimit=slope<0 ? -level/slope : Infinity;
       const hit = contactHeight>=-1e-6 && contactHeight<=ceiling+1e-6 && !inside && distance >= 0 && Number.isFinite(distance) &&
-        distance <= edge(x,y,dx,dy) &&
+        (anchor || distance <= edge(x,y,dx,dy)+1e-7) &&
         Math.abs((x+distance*dx-320)*ny - (y+distance*dy-mirrorY)*nx) <= halfLength+1e-6;
-      const length = inside ? 0 : hit ? distance : Math.min(floorLimit,edge(x,y,dx,dy));
+      const length = anchor ? lockedDistance : inside ? 0 : hit ? distance : Math.min(floorLimit,edge(x,y,dx,dy));
       const hx = x+dx*length, hy = y+dy*length;
       byId('mirror').setAttribute('transform', 'translate(0 '+(mirrorY-180)+') rotate('+tilt+' 320 180)');
+      contact=hit?{u:(hx-320)*ny-(hy-mirrorY)*nx,height:spatial?Math.max(0,Math.min(ceiling,contactHeight)):Math.min(ceiling,+byId('sourceHeight').value)}:null;
       byId('tiltValue').textContent = tilt+'°';
       byId('incident').setAttribute('d', 'M'+x+' '+y+' L'+hx+' '+hy);
       byId('aimGrip').setAttribute('transform','translate('+x+' '+y+') rotate('+degrees+')');
@@ -603,18 +752,12 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       byId('outgoingLabel').style.display = hit ? '' : 'none';
       arrows[1].forEach(arrow => arrow.style.display = hit ? '' : 'none');
       byId('reflected').setAttribute('d','');
-      function label(id, px, py) {
-        byId(id).setAttribute('x', Math.max(52,Math.min(588,px)));
-        byId(id).setAttribute('y', Math.max(18,Math.min(350,py)));
-      }
-      label('incomingLabel',x+dx*length*.35-48,y+dy*length*.35);
       if (hit) {
         const rx = dx-2*dot*nx, ry = dy-2*dot*ny;
-        const reach = Math.min(edge(hx,hy,rx,ry),slope<0 ? Math.max(0,-contactHeight/slope) : Infinity);
+        const reach = Math.min(Math.max(0,edge(hx,hy,rx,ry)),slope<0 ? Math.max(0,-contactHeight/slope) : Infinity);
         rays.push([hx,hy,rx*reach,ry*reach]);
         byId('reflected').setAttribute('d','M'+hx+' '+hy+' l'+rx*reach+' '+ry*reach);
         byId('guide').setAttribute('transform','translate('+hx+' '+hy+') rotate('+(tilt+(dot>0?180:0))+') scale(.97) translate(-320 -56)');
-        label('outgoingLabel',hx+rx*reach*.62+48,hy+ry*reach*.62);
         const angle = cosine => (Math.acos(Math.min(1,Math.abs(cosine)*Math.cos(pitch)))/rad).toFixed(1);
         byId('angle').textContent = 'Incidence i = '+angle(dot)+'° · Reflection r = '+angle(rx*nx+ry*ny)+'°';
       } else {
@@ -656,7 +799,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         byId('imageHalo').setAttribute('d',byId('imageBeam').getAttribute('d'));
         byId('imageRayHighlight').setAttribute('d',byId('imageBeam').getAttribute('d'));
       }      updateDial();
-      applyCamera();
+      applyCamera(false);
       const segments=rays.map(([ax,ay,vx,vy])=>'M'+ax+' '+ay+' l'+vx+' '+vy);
       byId('floorTrace').setAttribute('d',spatial?segments.join(' '):'');
       let travelled=0;
@@ -674,7 +817,6 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         rays[i]=[a,b,c-a,d-b];
         byId(i?'reflected':'incident').setAttribute('d','M'+a+' '+b+' L'+c+' '+d);
         guides.push('M'+(ax+vx)+' '+(ay+vy)+' L'+(c+offset.x)+' '+(d+offset.y));
-        label(i?'outgoingLabel':'incomingLabel',(a+c)/2+(i?48:-48),(b+d)/2);
         if(i===0 && hit){
           const facing=dot>0?-1:1;
           let tx=ny*facing, ty=-nx*facing;
@@ -691,12 +833,15 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         }
       }
 
+      optics={theta:Math.acos(Math.min(1,Math.abs(dot)*Math.cos(pitch))),nx,ny,side:dot>0?-1:1,dx,dy,pitch};
+      layoutLabels();
       byId('heightEdges').setAttribute('d',spatial?guides.join(' '):'');
       cancelAnimationFrame(frame);
       animate(performance.now());
     }
     document.querySelectorAll('input:not(.refraction-label input)').forEach(input => input.addEventListener('input',draw));
     byId('reset').addEventListener('click', () => {
+      setAnchor(null);showAngles=false;angleSwitch.setAttribute("aria-pressed","false");
       yaw=20;cameraElevation=35;updateProjection();viewCamera.fill(null); camera = initialCamera(); applyCamera(); setGlove(false); byId('hue').value=0; byId('sat').value=100; paint(); selected = null;
       for (const input of document.querySelectorAll('.controls input:not(.refraction-label input)')) input.value = input.defaultValue;
       draw();
@@ -741,7 +886,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
         selected=null;updateDial();
       }
       svg.setPointerCapture(event.pointerId);
-      if (!rotating && target!=="height" && target!=="depth") holdTimer=setTimeout(()=>{
+      if (!(anchor && target==="lamp") && !rotating && target!=="height" && target!=="depth") holdTimer=setTimeout(()=>{
         if (!drag) return;
         selected=target; drag.rotating=true; updateDial();
       },380);
@@ -797,7 +942,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       draw();
     }
     byId("secret").onclick=()=>setGlove(byId("secret").getAttribute("aria-pressed")!=="true");
-    function applyCamera(){
+    function applyCamera(refresh=true){
       const box=svg.getBoundingClientRect();
       if(!box.width||!box.height)return;
       const inv=svg.getScreenCTM().inverse();
@@ -817,6 +962,8 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{display:block;bot
       const ty=Math.max(lo.y-top*fit,Math.min(0,hi.y-bottom*fit));
       camera=new DOMMatrix().translate(tx,ty).scale(fit).multiply(camera);
       world.setAttribute('transform',camera.multiply(planeMatrix()).toString().replace(/,/g,' '));
+      placeLock();
+      if(refresh)layoutLabels();
     }
     function transformView(from,to,angle,ratio){
       const scale=Math.hypot(camera.a,camera.b);
