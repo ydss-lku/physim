@@ -98,3 +98,19 @@ html[data-page=s2-circuit-board]:is([data-theme=tech],[data-style=tech]) #bench-
 .rack #undo{white-space:normal;line-height:1.15}
 @media(max-width:660px){.rack{display:flex;align-items:stretch}.rack #tools{grid-template-columns:repeat(3,minmax(0,1fr))}.rack .direction-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rack #undo:disabled{opacity:1;border-style:dashed;color:var(--soft)}.rack #undo svg{stroke-width:2.5px}.rack #undo svg path{stroke-width:inherit}
+@media(min-width:661px){
+  .rack{padding:8px;gap:4px}
+  .rack h2{margin:0;font-size:17px;line-height:1.15}
+  .rack h3{font-size:13px;line-height:1.15;margin-top:3px}
+  .rack .tool-group,.rack .direction-controls{gap:4px}
+  .rack #tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .rack #tools [data-tool=resistor]{grid-column:span 2}
+  .rack .tool{min-height:44px;padding:2px 1px;font-size:13px}
+  .rack .tool svg{height:19px;margin-bottom:1px}
+  .rack .direction-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rack .direction-controls button{padding:2px;font-size:13px;line-height:1.15;overflow-wrap:anywhere}
+  .rack .instruction{margin:2px 0 0;font-size:13px;line-height:1.25}
+}
+@media(min-width:661px) and (max-width:820px){
+  .rack .direction-controls button{font-size:12px}
+}
