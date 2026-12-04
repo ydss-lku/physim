@@ -44,6 +44,12 @@ const defs=`<defs>
 <linearGradient id="copper" x2="0" y2="1"><stop stop-color="#deb581"/><stop offset=".48" stop-color="#b17945"/><stop offset="1" stop-color="#79482e"/></linearGradient>
 <linearGradient id="jacket" x2="0" y2="1"><stop stop-color="#396773"/><stop offset=".25" stop-color="#7196a2"/><stop offset=".55" stop-color="#406b79"/><stop offset="1" stop-color="#284751"/></linearGradient>
 <radialGradient id="glass" cx=".38" cy=".26" r=".78"><stop stop-color="#cfddda"/><stop offset=".5" stop-color="#98ada9"/><stop offset="1" stop-color="#526969"/></radialGradient>
+<radialGradient id="lamp-spill">
+ <stop stop-color="#fff6bd" stop-opacity=".65"/>
+ <stop offset=".32" stop-color="#ffce55" stop-opacity=".34"/>
+ <stop offset=".68" stop-color="#ffb635" stop-opacity=".12"/>
+ <stop offset="1" stop-color="#ffad33" stop-opacity="0"/>
+</radialGradient>
 <radialGradient id="litglass" cx=".44" cy=".48" r=".65"><stop stop-color="#fff8c4"/><stop offset=".52" stop-color="#f5dc85"/><stop offset="1" stop-color="#d2ab55"/></radialGradient>
 <radialGradient id="dimglass"><stop stop-color="#eed4a4"/><stop offset="1" stop-color="#a49173"/></radialGradient></defs>`;
 function socket(cx,cy) {
@@ -68,6 +74,10 @@ function physical(p,half,power) {
    art='<rect x="-36" y="-17" width="72" height="35" rx="6" fill="#bbc4b4" stroke="#68786e" stroke-width="2"/><circle r="24" fill="url(#steel)" stroke="#536964" stroke-width="2"/>';
    if (!p.fitted) art+='<circle r="17" fill="#243032" stroke="#9e9e83" stroke-width="3"/><circle r="5" fill="#b79a63"/>';
    else art+=`<circle r="21" fill="url(#glass)" stroke="${power?'#d9bb76':'#8c9e9a'}" stroke-width="1.5"/><circle r="20" fill="url(#litglass)" opacity="${Math.sqrt(power||0)}"/><path d="M-8 13 -7 -3 -4 -6 -1 -2 2 -6 5 -2 8 -5 9 13" fill="none" stroke="${power?'#a66222':'#4c605c'}" stroke-width="1.9"/><path d="M-15 -6Q-13 -13 -5 -15" fill="none" stroke="#fff" stroke-opacity=".8" stroke-linecap="round" stroke-width="2.6"/>`;
+ }
+ if(p.type==='bulb' && p.fitted && power>0){
+   const intensity=Math.min(1,Math.sqrt(power));
+   art+=`<g pointer-events="none" opacity="${intensity}"><circle class="lamp-light" r="63" fill="url(#lamp-spill)"/></g>`;
  }
  return terminals(half)+art;
 }

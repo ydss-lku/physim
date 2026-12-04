@@ -115,3 +115,8 @@ html[data-page=s2-circuit-board]:is([data-theme=tech],[data-style=tech]) #bench-
   .rack .direction-controls button{font-size:12px}
 }
 @media(min-width:900px) and (min-height:531px){.rack{gap:clamp(4px,calc(3vw - 23px),10px)}.rack .tool,.rack .direction-controls button{min-height:clamp(44px,calc(8vw - 28px),62px);font-size:14px}}
+
+@media (prefers-reduced-motion:no-preference){
+  #board .lamp-light{animation:lamp-warmth 4.8s ease-in-out infinite}
+  @keyframes lamp-warmth{0%,100%{opacity:.92}30%{opacity:.74}62%{opacity:1}82%{opacity:.85}}
+}
