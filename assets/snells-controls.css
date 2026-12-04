@@ -122,3 +122,11 @@ html[data-page=snells-law] .panel .actions { margin:3px 0; }
  html[data-page=snells-law] .panel .slider-ticks { height:20px; }
  html[data-page=snells-law] .panel .slider-ticks button { height:20px; min-height:20px!important; padding-top:4px; }
 }
+/* Shared grid row keeps both panel bottoms aligned in every mode. */
+@media(min-width:721px) {
+ html[data-page=snells-law] .workspace { align-items:stretch; }
+ html[data-page=snells-law] .workspace > .panel { position:static; align-self:stretch; }
+ html[data-page=snells-law] .workspace > section.card { display:flex; flex-direction:column; align-self:stretch; }
+ html[data-page=snells-law] .workspace > section.card .plot { flex:1 0 auto; }
+}
+html[data-page=snells-law] .panel #working .aligned-working math { font-size:14px; }
