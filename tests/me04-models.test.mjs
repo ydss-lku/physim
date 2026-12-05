@@ -12,57 +12,72 @@ function closeTo(actual, expected, tol = 1e-6) {
   assert.ok(Math.abs(actual - expected) <= tol, `expected ${actual} to be close to ${expected}`);
 }
 
-test('Friction model: static equilibrium, threshold breakaway, kinetic plateau & zero-snap braking', () => {
+test('Friction model: HKDSE unified friction (rest balance, threshold, constant sliding f = f_max & zero-snap braking)', () => {
   const m = 4;
-  const muS = 0.5;
-  const muK = 0.3;
+  const surface = 'wood';
   const normal = m * Friction.G;
-  const fsMax = muS * normal;
-  const fk = muK * normal;
+  const fMax = Friction.SURFACES[surface].mu * normal;
 
-  // Static pull below fsMax
-  const s1 = Friction.evaluateBlock({ mass: m, muS, muK, appliedForce: 10, velocity: 0 });
+  // Rest pull below fMax: friction balances applied force
+  const s1 = Friction.evaluateBlock({ mass: m, surface, appliedForce: 10, velocity: 0 });
+  closeTo(s1.fMax, fMax);
+  closeTo(s1.fsMax, fMax);
+  closeTo(s1.fk, fMax);
   closeTo(s1.friction, -10);
   closeTo(s1.netForce, 0);
   closeTo(s1.acc, 0);
   assert.equal(s1.regime, 'static');
 
-  // Exactly at threshold fsMax: still static threshold
-  const s2 = Friction.evaluateBlock({ mass: m, muS, muK, appliedForce: fsMax, velocity: 0 });
-  closeTo(s2.friction, -fsMax);
+  // Exactly at threshold fMax
+  const s2 = Friction.evaluateBlock({ mass: m, surface, appliedForce: fMax, velocity: 0 });
+  closeTo(s2.friction, -fMax);
   closeTo(s2.acc, 0);
   assert.equal(s2.regime, 'threshold');
 
-  // Breakaway above fsMax drops to fk
-  const fOver = fsMax + 2;
-  const s3 = Friction.evaluateBlock({ mass: m, muS, muK, appliedForce: fOver, velocity: 0 });
-  closeTo(s3.friction, -fk);
-  closeTo(s3.netForce, fOver - fk);
-  closeTo(s3.acc, (fOver - fk) / m);
+  // Breakaway above fMax: sliding friction has the SAME magnitude as fMax (no drop)
+  const fOver = fMax + 4;
+  const s3 = Friction.evaluateBlock({ mass: m, surface, appliedForce: fOver, velocity: 0 });
+  closeTo(s3.friction, -fMax);
+  closeTo(s3.netForce, fOver - fMax);
+  closeTo(s3.acc, (fOver - fMax) / m);
   assert.equal(s3.regime, 'sliding');
 
+  // While moving, friction remains equal to fMax opposing velocity
+  const s4 = Friction.evaluateBlock({ mass: m, surface, appliedForce: fOver + 10, velocity: 2.5 });
+  closeTo(s4.friction, -fMax);
+  closeTo(s4.netForce, fOver + 10 - fMax);
+  assert.equal(s4.regime, 'sliding');
+
+  // Friction curve has 3 points (ramp to fMax then flat plateau at fMax with no drop)
+  const curve = Friction.frictionCurvePoints({ mass: m, surface, maxForce: 40 });
+  assert.equal(curve.points.length, 3);
+  closeTo(curve.points[1].f, fMax);
+  closeTo(curve.points[2].f, fMax);
+
   // Braking snap: moving right at small v with F=0 stops cleanly at v=0 without reversing
-  const braked = Friction.stepBlock({ x: 1.0, v: 0.02 }, { mass: m, muS, muK, appliedForce: 0 }, 0.016);
+  const braked = Friction.stepBlock({ x: 1.0, v: 0.02 }, { mass: m, surface, appliedForce: 0 }, 0.016);
   assert.equal(braked.v, 0);
   assert.equal(braked.friction, 0);
   assert.equal(braked.regime, 'rest');
 });
 
-test('Friction model: box on accelerating tray (forward friction & slip threshold)', () => {
-  const muS = 0.4;
-  const muK = 0.25;
+test('Friction model: box on accelerating tray (forward friction & unified f_max slip plateau)', () => {
+  const surface = 'wood';
   const boxMass = 2;
+  const fMax = Friction.SURFACES[surface].mu * boxMass * Friction.G;
+  const aMax = fMax / boxMass;
 
-  // Below threshold: static friction accelerates box forward with tray
-  const noSlip = Friction.evaluateTray({ boxMass, muS, muK, trayAcc: 3.0 });
+  // Below threshold: friction accelerates box forward with tray
+  const noSlip = Friction.evaluateTray({ boxMass, surface, trayAcc: 2.5 });
   assert.equal(noSlip.slipping, false);
-  closeTo(noSlip.boxAcc, 3.0);
-  closeTo(noSlip.friction, 6.0);
+  closeTo(noSlip.boxAcc, 2.5);
+  closeTo(noSlip.friction, 5.0);
 
-  // Above muS * g: box slips backward relative to tray, accelerating forward at muK * g
-  const slip = Friction.evaluateTray({ boxMass, muS, muK, trayAcc: 5.0 });
+  // Above aMax: box slips backward relative to tray while maximum friction fMax accelerates it at aMax
+  const slip = Friction.evaluateTray({ boxMass, surface, trayAcc: 5.0 });
   assert.equal(slip.slipping, true);
-  closeTo(slip.boxAcc, muK * Friction.G);
+  closeTo(slip.friction, fMax);
+  closeTo(slip.boxAcc, aMax);
   assert.ok(slip.relAcc < 0);
 });
 

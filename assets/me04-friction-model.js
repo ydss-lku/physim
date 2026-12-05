@@ -8,30 +8,33 @@
   const G = 9.81;
 
   const SURFACES = {
-    ice: { id: 'ice', muS: 0.10, muK: 0.05 },
-    wood: { id: 'wood', muS: 0.35, muK: 0.25 },
-    sandpaper: { id: 'sandpaper', muS: 0.65, muK: 0.50 },
+    ice: { id: 'ice', mu: 0.10 },
+    wood: { id: 'wood', mu: 0.35 },
+    sandpaper: { id: 'sandpaper', mu: 0.65 },
   };
 
   function fixZero(n) {
     return Math.abs(n) < 1e-12 ? 0 : n;
   }
 
+  function resolveMu(params) {
+    const surfacePreset = params.surface ? SURFACES[params.surface] : undefined;
+    return Math.max(0, Number(params.mu ?? surfacePreset?.mu ?? params.muS ?? 0.35));
+  }
+
   function sanitizeParams(params) {
     const mass = Math.max(0.5, Number(params.mass ?? 4));
-    const muS = Math.max(0, Number(params.muS ?? 0.35));
-    const muK = Math.min(muS, Math.max(0, Number(params.muK ?? 0.25)));
+    const mu = resolveMu(params);
     const appliedForce = Number(params.appliedForce ?? 0);
     const velocity = Number(params.velocity ?? 0);
-    return { mass, muS, muK, appliedForce, velocity };
+    return { mass, mu, appliedForce, velocity };
   }
 
   function evaluateBlock(rawParams) {
-    const { mass, muS, muK, appliedForce, velocity } = sanitizeParams(rawParams);
+    const { mass, mu, appliedForce, velocity } = sanitizeParams(rawParams);
     const weight = mass * G;
     const normal = weight;
-    const fsMax = muS * normal;
-    const fk = muK * normal;
+    const fMax = mu * normal;
 
     let friction = 0;
     let netForce = 0;
@@ -39,30 +42,30 @@
     let regime = 'rest';
 
     if (Math.abs(velocity) < 1e-4) {
-      if (Math.abs(appliedForce) <= fsMax + 1e-9) {
+      if (Math.abs(appliedForce) <= fMax + 1e-9) {
         friction = -appliedForce;
         netForce = 0;
         acc = 0;
         if (Math.abs(appliedForce) < 1e-6) {
           regime = 'rest';
-        } else if (fsMax > 0 && Math.abs(appliedForce) >= fsMax * 0.96) {
+        } else if (fMax > 0 && Math.abs(appliedForce) >= fMax * 0.96) {
           regime = 'threshold';
         } else {
           regime = 'static';
         }
       } else {
         const dir = Math.sign(appliedForce);
-        friction = -dir * fk;
+        friction = -dir * fMax;
         netForce = appliedForce + friction;
         acc = netForce / mass;
         regime = 'sliding';
       }
     } else {
       const dirV = Math.sign(velocity);
-      friction = -dirV * fk;
+      friction = -dirV * fMax;
       netForce = appliedForce + friction;
       acc = netForce / mass;
-      regime = (appliedForce * velocity <= 0 && Math.abs(appliedForce) <= fk + 1e-9)
+      regime = (appliedForce * velocity <= 0 && Math.abs(appliedForce) <= fMax + 1e-9)
         ? 'braking'
         : 'sliding';
     }
@@ -70,8 +73,9 @@
     return {
       weight: fixZero(weight),
       normal: fixZero(normal),
-      fsMax: fixZero(fsMax),
-      fk: fixZero(fk),
+      fMax: fixZero(fMax),
+      fsMax: fixZero(fMax),
+      fk: fixZero(fMax),
       friction: fixZero(friction),
       netForce: fixZero(netForce),
       acc: fixZero(acc),
@@ -80,32 +84,32 @@
   }
 
   function stepBlock(state, rawParams, dt) {
-    const { mass, muS, muK, appliedForce } = sanitizeParams(rawParams);
+    const { mass, mu, appliedForce } = sanitizeParams(rawParams);
     let x = Number(state.x ?? 0);
     let v = Number(state.v ?? 0);
     const stepDt = Math.max(0, Math.min(0.05, Number(dt ?? 0.016)));
 
-    const current = evaluateBlock({ mass, muS, muK, appliedForce, velocity: v });
+    const current = evaluateBlock({ mass, mu, appliedForce, velocity: v });
     if (Math.abs(v) < 1e-4) {
-      if (Math.abs(appliedForce) <= current.fsMax + 1e-9) {
+      if (Math.abs(appliedForce) <= current.fMax + 1e-9) {
         v = 0;
-        return { x, v: 0, ...evaluateBlock({ mass, muS, muK, appliedForce, velocity: 0 }) };
+        return { x, v: 0, ...evaluateBlock({ mass, mu, appliedForce, velocity: 0 }) };
       }
       // Breakaway from rest
       v = current.acc * stepDt;
       x += 0.5 * v * stepDt;
-      return { x, v: fixZero(v), ...evaluateBlock({ mass, muS, muK, appliedForce, velocity: v }) };
+      return { x, v: fixZero(v), ...evaluateBlock({ mass, mu, appliedForce, velocity: v }) };
     }
 
     const vCandidate = v + current.acc * stepDt;
     if ((v > 0 && vCandidate <= 0) || (v < 0 && vCandidate >= 0)) {
       const tZero = current.acc !== 0 ? Math.min(stepDt, Math.abs(v / current.acc)) : stepDt;
       x += 0.5 * v * tZero;
-      if (Math.abs(appliedForce) <= current.fsMax + 1e-9) {
+      if (Math.abs(appliedForce) <= current.fMax + 1e-9) {
         v = 0;
       } else {
         const restDt = stepDt - tZero;
-        const post = evaluateBlock({ mass, muS, muK, appliedForce, velocity: 0 });
+        const post = evaluateBlock({ mass, mu, appliedForce, velocity: 0 });
         v = post.acc * restDt;
         x += 0.5 * v * restDt;
       }
@@ -117,21 +121,19 @@
     return {
       x,
       v: fixZero(v),
-      ...evaluateBlock({ mass, muS, muK, appliedForce, velocity: v }),
+      ...evaluateBlock({ mass, mu, appliedForce, velocity: v }),
     };
   }
 
-  function evaluateTray({ boxMass = 2, muS = 0.35, muK = 0.25, trayAcc = 0 }) {
-    const m = Math.max(0.5, Number(boxMass));
-    const ms = Math.max(0, Number(muS));
-    const mk = Math.min(ms, Math.max(0, Number(muK)));
-    const aTray = Number(trayAcc);
+  function evaluateTray(rawParams = {}) {
+    const m = Math.max(0.5, Number(rawParams.boxMass ?? 2));
+    const mu = resolveMu(rawParams);
+    const aTray = Number(rawParams.trayAcc ?? 0);
 
     const weight = m * G;
     const normal = weight;
-    const fsMax = ms * normal;
-    const fk = mk * normal;
-    const aMax = ms * G;
+    const fMax = mu * normal;
+    const aMax = fMax / m;
 
     let slipping = false;
     let boxAcc = aTray;
@@ -141,16 +143,17 @@
     if (Math.abs(aTray) > aMax + 1e-9) {
       slipping = true;
       const dir = Math.sign(aTray);
-      boxAcc = dir * mk * G;
-      friction = m * boxAcc;
+      friction = dir * fMax;
+      boxAcc = friction / m;
       relAcc = boxAcc - aTray;
     }
 
     return {
       weight: fixZero(weight),
       normal: fixZero(normal),
-      fsMax: fixZero(fsMax),
-      fk: fixZero(fk),
+      fMax: fixZero(fMax),
+      fsMax: fixZero(fMax),
+      fk: fixZero(fMax),
       aMax: fixZero(aMax),
       slipping,
       boxAcc: fixZero(boxAcc),
@@ -159,22 +162,22 @@
     };
   }
 
-  function frictionCurvePoints({ mass = 4, muS = 0.35, muK = 0.25, maxForce = 40 }) {
+  function frictionCurvePoints(rawParams = {}) {
+    const mass = Number(rawParams.mass ?? 4);
+    const maxForce = Number(rawParams.maxForce ?? 40);
     const normal = Math.max(0.5, mass) * G;
-    const ms = Math.max(0, muS);
-    const mk = Math.min(ms, Math.max(0, muK));
-    const fsMax = ms * normal;
-    const fk = mk * normal;
-    const topF = Math.max(maxForce, fsMax * 1.35, 10);
+    const mu = resolveMu(rawParams);
+    const fMax = mu * normal;
+    const topF = Math.max(maxForce, fMax * 1.35, 10);
     return {
-      fsMax,
-      fk,
+      fMax,
+      fsMax: fMax,
+      fk: fMax,
       topF,
       points: [
         { F: 0, f: 0 },
-        { F: fsMax, f: fsMax },
-        { F: fsMax, f: fk },
-        { F: topF, f: fk },
+        { F: fMax, f: fMax },
+        { F: topF, f: fMax },
       ],
     };
   }

@@ -8,8 +8,6 @@
   const state = {
     mode: 'block',
     surface: 'wood',
-    muS: 0.35,
-    muK: 0.25,
     mass: 4.0,
     appliedForce: 10.0,
     boxMass: 2.0,
@@ -32,10 +30,6 @@
     modeBlock: byId('modeBlock'),
     modeTray: byId('modeTray'),
     surfacePresets: byId('surfacePresets'),
-    muS: byId('muS'),
-    muSOut: byId('muSOut'),
-    muK: byId('muK'),
-    muKOut: byId('muKOut'),
     mass: byId('mass'),
     massOut: byId('massOut'),
     appliedForce: byId('appliedForce'),
@@ -67,28 +61,28 @@
 
   const QUIZ = [
     {
-      en: 'A 4 kg block (f_s,max = 19.6 N) rests on a rough floor. You push it with 12 N and it stays still. What is the friction?',
-      zh: '一個 4 kg 木塊（最大靜摩擦力 f_s,max = 19.6 N）靜置於粗糙地面。施力 12 N 後仍保持靜止，摩擦力是多少？',
+      en: 'A 4 kg block (maximum friction f_max = 19.6 N) rests on a rough floor. You push it with 12 N and it stays still. What is the friction?',
+      zh: '一個 4 kg 木塊（最大摩擦力 f_max = 19.6 N）靜置於粗糙地面。施力 12 N 後仍保持靜止，摩擦力是多少？',
       correct: 1,
       options: [
-        { en: '19.6 N', zh: '19.6 N', hintEn: '19.6 N is the maximum possible static friction, not its value when F = 12 N.', hintZh: '19.6 N 是最大靜摩擦力，並不是施力 12 N 時的實際靜摩擦力。' },
+        { en: '19.6 N', zh: '19.6 N', hintEn: '19.6 N is the maximum possible friction, not its value when F = 12 N.', hintZh: '19.6 N 是最大摩擦力，並不是施力 12 N 時的實際摩擦力。' },
         { en: '12 N (opposite to push)', zh: '12 N（與推力相反）' },
         { en: '0 N', zh: '0 N', hintEn: 'If friction were 0 N, a 12 N push would accelerate the block.', hintZh: '若摩擦力為 0 N，木塊便會在 12 N 推力下加速移動。' },
       ],
-      explainEn: 'Static friction self-adjusts to match the applied force (f_s = 12 N) until F exceeds f_s,max.',
-      explainZh: '靜摩擦力會自動調節至與外加推力相等（f_s = 12 N），直至外力超過 f_s,max 為止。',
+      explainEn: 'While the block stays at rest, friction self-adjusts to match the applied force (f = 12 N) up to f_max.',
+      explainZh: '木塊保持靜止時，摩擦力會自動調節至與外加推力相等（f = 12 N），直至達到最大摩擦力 f_max 為止。',
     },
     {
-      en: 'Once the block starts sliding at steady acceleration, what happens to the friction magnitude as you increase F further?',
-      zh: '木塊開始滑動後，若繼續增大外加推力 F，動摩擦力的大小會有何變化？',
+      en: 'Once the block starts sliding, what happens to the magnitude of friction as you increase the applied force F further?',
+      zh: '木塊開始滑動後，若繼續增大外加推力 F，摩擦力的大小會有何變化？',
       correct: 2,
       options: [
-        { en: 'It keeps increasing linearly with F.', zh: '隨 F 線性增大。', hintEn: 'Only static friction increases with F; kinetic friction stays nearly constant.', hintZh: '只有靜摩擦力會隨 F 增大，滑動後的動摩擦力近似不變。' },
-        { en: 'It drops immediately to zero.', zh: '立即跌至零。', hintEn: 'Kinetic friction f_k = μ_k R still opposes relative sliding.', hintZh: '動摩擦力 f_k = μ_k R 仍會阻礙相對滑動。' },
-        { en: 'It remains constant at f_k = μ_k R.', zh: '保持不變，維持在 f_k = μ_k R。' },
+        { en: 'It keeps increasing linearly with F.', zh: '隨 F 線性增大。', hintEn: 'Friction only increases with F while the block is at rest; once sliding, it stays constant at f_max.', hintZh: '只有木塊靜止時摩擦力才會隨 F 增大，開始滑動後會維持在最大摩擦力 f_max。' },
+        { en: 'It drops immediately to zero.', zh: '立即跌至零。', hintEn: 'Friction still opposes relative sliding with constant magnitude f_max.', hintZh: '滑動時摩擦力仍以最大摩擦力 f_max 阻礙相對滑動。' },
+        { en: 'It remains constant at the maximum friction f_max.', zh: '保持不變，維持在最大摩擦力 f_max。' },
       ],
-      explainEn: 'In the kinetic regime, f_k = μ_k R depends on surface roughness and normal reaction, not on F.',
-      explainZh: '在動摩擦階段，f_k = μ_k R 只取決於接觸面性質與正反作用力 R，與外力 F 無關。',
+      explainEn: 'Once sliding begins, friction stays constant at f_max (same magnitude as maximum friction at rest), independent of F.',
+      explainZh: '木塊開始滑動後，摩擦力維持在最大摩擦力 f_max 不變，與外力 F 的大小無關。',
     },
     {
       en: 'A small box rides on a tray accelerating to the right without slipping. Which way does friction on the box point?',
@@ -96,13 +90,19 @@
       correct: 0,
       options: [
         { en: 'To the right (providing F_net = ma).', zh: '向右（提供淨力 F_net = ma）。' },
-        { en: 'To the left (opposing motion).', zh: '向左（阻礙運動）。', hintEn: 'Friction opposes RELATIVE motion/tendency! Without friction the box would lag left behind the tray, so static friction pulls it right.', hintZh: '摩擦力阻礙的是「相對滑動趨勢」：沒有摩擦力時木塊會相對向左落後，故靜摩擦力向右拉動木塊。' },
-        { en: 'Zero friction because there is no slipping.', zh: '沒有滑動所以摩擦力為零。', hintEn: 'Only a horizontal net force can accelerate the box rightward with the tray.', hintZh: '木塊向右加速必須有向右的淨力，這正是由靜摩擦力提供。' },
+        { en: 'To the left (opposing motion).', zh: '向左（阻礙運動）。', hintEn: 'Friction opposes RELATIVE motion/tendency! Without friction the box would lag left behind the tray, so friction pulls it right.', hintZh: '摩擦力阻礙的是「相對滑動趨勢」：沒有摩擦力時木塊會相對向左落後，故摩擦力向右拉動木塊。' },
+        { en: 'Zero friction because there is no slipping.', zh: '沒有滑動所以摩擦力為零。', hintEn: 'Only a horizontal net force can accelerate the box rightward with the tray.', hintZh: '木塊向右加速必須有向右的淨力，這正是由摩擦力提供。' },
       ],
-      explainEn: 'Static friction acts to the right to prevent the box from lagging behind the accelerating tray.',
-      explainZh: '靜摩擦力向右作用，防止木塊相對加速中的托盤向左滑落，並提供向右的加速度。',
+      explainEn: 'Friction acts to the right to prevent the box from lagging behind the accelerating tray.',
+      explainZh: '摩擦力向右作用，防止木塊相對加速中的托盤向左滑落，並提供向右的加速度。',
     },
   ];
+
+  function surfaceLabel(id) {
+    if (id === 'ice') return S.pick('Ice', '冰面');
+    if (id === 'sandpaper') return S.pick('Rough', '粗糙砂紙');
+    return S.pick('Wood', '木面');
+  }
 
   function setPlayLabel(playing) {
     els.play.textContent = playing
@@ -141,11 +141,6 @@
   }
 
   function syncOutputs() {
-    els.muS.value = state.muS;
-    els.muK.value = state.muK;
-    els.muK.max = state.muS.toFixed(2);
-    els.muSOut.textContent = state.muS.toFixed(2);
-    els.muKOut.textContent = state.muK.toFixed(2);
     els.mass.value = state.mass;
     els.massOut.textContent = `${state.mass.toFixed(1)} kg`;
     els.appliedForce.value = state.appliedForce;
@@ -162,8 +157,7 @@
     if (state.mode === 'block') {
       const ev0 = M.evaluateBlock({
         mass: state.mass,
-        muS: state.muS,
-        muK: state.muK,
+        surface: state.surface,
         appliedForce: 0,
         velocity: 0,
       });
@@ -173,14 +167,14 @@
         resetKinematics();
       } else if (id === 'static') {
         state.playing = false;
-        state.appliedForce = Math.round(Math.min(60, Math.max(2, ev0.fsMax * 0.55)) * 2) / 2;
+        state.appliedForce = Math.round(Math.min(60, Math.max(2, ev0.fMax * 0.55)) * 2) / 2;
         resetKinematics();
       } else if (id === 'threshold') {
         state.playing = false;
-        state.appliedForce = Math.round(Math.min(60, ev0.fsMax * 0.98) * 2) / 2;
+        state.appliedForce = Math.floor(Math.min(60, ev0.fMax) * 2) / 2;
         resetKinematics();
       } else if (id === 'sliding') {
-        state.appliedForce = Math.round(Math.min(60, ev0.fsMax * 1.35 + 2) * 2) / 2;
+        state.appliedForce = Math.round(Math.min(60, ev0.fMax * 1.35 + 2) * 2) / 2;
         resetKinematics();
         state.v = 0.8;
         state.velHistory = [{ t: 0, v: 0.8, v2: 0 }];
@@ -195,8 +189,7 @@
     } else {
       const info = M.evaluateTray({
         boxMass: state.boxMass,
-        muS: state.muS,
-        muK: state.muK,
+        surface: state.surface,
         trayAcc: 0,
       });
       resetKinematics();
@@ -204,7 +197,7 @@
         state.trayAcc = Math.min(8, Math.max(0.6, Math.round(info.aMax * 0.65 * 5) / 5));
         state.playing = true;
       } else if (id === 'tray_threshold') {
-        state.trayAcc = Math.min(8, Math.round(info.aMax * 0.98 * 5) / 5);
+        state.trayAcc = Math.min(8, Math.max(0.2, Math.floor(info.aMax * 5) / 5));
         state.playing = true;
       } else if (id === 'slipping') {
         state.trayAcc = Math.min(8, Math.max(info.aMax + 2.2, 5.4));
@@ -222,14 +215,14 @@
     const items = state.mode === 'block'
       ? [
           ['rest', S.pick('At rest', '靜止')],
-          ['static', S.pick('Static (F < f_s,max)', '靜摩擦')],
-          ['threshold', S.pick('Just slipping (f_s,max)', '臨界最大靜摩擦')],
-          ['sliding', S.pick('Sliding (f_k)', '滑動（動摩擦）')],
+          ['static', S.pick('Balanced (F < f_max)', '靜止平衡（F < f_max）')],
+          ['threshold', S.pick('About to slip (f_max)', '臨界滑動（f_max）')],
+          ['sliding', S.pick('Sliding (f = f_max)', '滑動（f = f_max）')],
           ['braking', S.pick('Braking (F = 0)', '撤力煞停')],
         ]
       : [
           ['together', S.pick('Move together', '一起加速')],
-          ['tray_threshold', S.pick('Threshold (μ_s g)', '臨界不打滑')],
+          ['tray_threshold', S.pick('Threshold (a_max)', '臨界不打滑（a_max）')],
           ['slipping', S.pick('Slipping on tray', '相對滑動')],
         ];
     els.checkpointBar.innerHTML = `<span class="checkpoints-label">${label}</span>` +
@@ -258,13 +251,115 @@
     ).join('');
   }
 
+  function wrapMod(value, period) {
+    return ((value % period) + period) % period;
+  }
+
+  function drawSpeedBackdrop(cameraX, speed, groundY, anchorX) {
+    const pxPerM = 55;
+    const absV = Math.abs(speed);
+
+    // Layer 1 (far parallax, 0.22x): pale architectural wall panels & hairline grid
+    const farPeriod = 136;
+    const farOffset = wrapMod(cameraX * pxPerM * 0.22, farPeriod);
+    let farBands = '';
+    for (let x = -farPeriod - farOffset; x <= 740 + farPeriod; x += farPeriod) {
+      farBands += `
+        <rect x="${x.toFixed(1)}" y="8" width="54" height="${groundY - 8}" fill="var(--panel)" opacity="0.34"/>
+        <line x1="${x.toFixed(1)}" y1="8" x2="${x.toFixed(1)}" y2="${groundY}" stroke="var(--rule)" stroke-width="1" opacity="0.22"/>
+      `;
+    }
+
+    // Layer 2 (mid parallax, 0.50x): faint vertical lab bench markers
+    const midPeriod = 84;
+    const midOffset = wrapMod(cameraX * pxPerM * 0.50, midPeriod);
+    let midTicks = '';
+    for (let x = -midPeriod - midOffset; x <= 740 + midPeriod; x += midPeriod) {
+      midTicks += `<line x1="${x.toFixed(1)}" y1="${groundY - 46}" x2="${x.toFixed(1)}" y2="${groundY - 24}" stroke="var(--rule)" stroke-width="1.2" opacity="0.26"/>`;
+    }
+
+    // Layer 3 (ground-locked 1.0x distance posts every 2 m): crisp spatial reference for speed & acceleration
+    const stepM = 2;
+    const minIdx = Math.floor((cameraX - anchorX / pxPerM - 2) / stepM);
+    const maxIdx = Math.ceil((cameraX + (740 - anchorX) / pxPerM + 2) / stepM);
+    let distPosts = '';
+    for (let idx = minIdx; idx <= maxIdx; idx++) {
+      const mVal = idx * stepM;
+      const sx = anchorX + (mVal - cameraX) * pxPerM;
+      if (sx < 30 || sx > 710) continue;
+      distPosts += `
+        <line x1="${sx.toFixed(1)}" y1="${groundY - 12}" x2="${sx.toFixed(1)}" y2="${groundY}" stroke="var(--muted)" stroke-width="1.2" opacity="0.30"/>
+        <text x="${sx.toFixed(1)}" y="${groundY - 15}" text-anchor="middle" fill="var(--muted)" font-size="9.5" opacity="0.38" class="mono">${mVal} m</text>
+      `;
+    }
+
+    // Layer 4 (speed-reactive pale motion streaks, 1.45x parallax): appear smoothly as |v| grows
+    let streaks = '';
+    const streakAlpha = absV < 0.15 ? 0 : Math.min(0.28, (absV - 0.15) * 0.048);
+    if (streakAlpha > 0.005) {
+      const streakLen = 18 + Math.min(82, absV * 11);
+      const streakSpan = 860;
+      const lanes = [
+        { y: 50, seed: 40, factor: 1.30, weight: 0.85 },
+        { y: 78, seed: 280, factor: 1.55, weight: 1.0 },
+        { y: 106, seed: 540, factor: 1.38, weight: 0.78 },
+        { y: 134, seed: 165, factor: 1.65, weight: 0.95 },
+        { y: 160, seed: 425, factor: 1.45, weight: 0.82 },
+        { y: 184, seed: 675, factor: 1.52, weight: 0.70 },
+      ];
+      for (const lane of lanes) {
+        const sx = wrapMod(lane.seed - cameraX * pxPerM * lane.factor, streakSpan) - 80;
+        const opacity = (streakAlpha * lane.weight).toFixed(3);
+        streaks += `<line x1="${sx.toFixed(1)}" y1="${lane.y}" x2="${(sx + streakLen).toFixed(1)}" y2="${lane.y}" stroke="var(--muted)" stroke-width="1.35" stroke-linecap="round" opacity="${opacity}"/>`;
+      }
+    }
+
+    return `
+      <defs>
+        <clipPath id="speedBackdropClip">
+          <rect x="24" y="8" width="692" height="${groundY - 8}"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#speedBackdropClip)" aria-hidden="true">
+        ${farBands}
+        <line x1="24" y1="${groundY - 132}" x2="716" y2="${groundY - 132}" stroke="var(--rule)" stroke-width="1" opacity="0.16"/>
+        <line x1="24" y1="${groundY - 68}" x2="716" y2="${groundY - 68}" stroke="var(--rule)" stroke-width="1" opacity="0.18"/>
+        ${midTicks}
+        ${distPosts}
+        ${streaks}
+      </g>
+    `;
+  }
+
+  function drawSurfaceTexture(cameraX, groundY, surface) {
+    const pxPerM = 55;
+    const period = 40;
+    const offset = wrapMod(cameraX * pxPerM, period);
+    let marks = '';
+    if (surface === 'ice') {
+      for (let tx = 40 - offset; tx <= 700; tx += period) {
+        marks += `<line x1="${tx.toFixed(1)}" y1="${groundY + 18}" x2="${(tx + 18).toFixed(1)}" y2="${groundY + 18}" stroke="var(--accent)" stroke-width="1.2" opacity="0.22"/>`;
+      }
+    } else if (surface === 'sandpaper') {
+      for (let tx = 36 - offset; tx <= 704; tx += 20) {
+        marks += `<circle cx="${tx.toFixed(1)}" cy="${groundY + 17}" r="1.15" fill="var(--muted)" opacity="0.34"/>`;
+        marks += `<circle cx="${(tx + 9).toFixed(1)}" cy="${groundY + 24}" r="1.05" fill="var(--muted)" opacity="0.26"/>`;
+      }
+    } else {
+      for (let tx = 40 - offset; tx <= 700; tx += period) {
+        marks += `<line x1="${tx.toFixed(1)}" y1="${groundY + 21}" x2="${(tx + 22).toFixed(1)}" y2="${groundY + 21}" stroke="var(--muted)" stroke-width="1.1" opacity="0.22"/>`;
+      }
+    }
+    return marks;
+  }
+
   function drawAsperityInset(x, y, moving, frictionMag) {
     const shift = moving ? (Math.sin(state.x * 26) * 6) : Math.max(-4, Math.min(4, state.appliedForce * 0.08));
     const statusText = moving
-      ? S.pick('Skimming peaks → lower f_k', '峰頂擦過 → 動摩擦較小')
+      ? S.pick('Sliding rough peaks → f = f_max', '粗糙凹凸滑過 → f = f_max')
       : (Math.abs(frictionMag) > 0.1
-          ? S.pick('Teeth interlocked → static f_s', '凹凸咬合 → 靜摩擦阻力')
-          : S.pick('Microscopic contact teeth', '微觀粗糙接觸面'));
+          ? S.pick('Interlocked peaks → resists pull', '凹凸咬合 → 阻礙拉動')
+          : S.pick('Microscopic rough surfaces', '微觀粗糙接觸面'));
     return `
       <g transform="translate(${x} ${y})">
         <rect x="0" y="0" width="232" height="72" rx="6" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.3"/>
@@ -273,7 +368,7 @@
           <defs><clipPath id="microClip"><rect x="8" y="22" width="216" height="44" rx="3"/></clipPath></defs>
           <rect x="8" y="22" width="216" height="44" fill="var(--surface)"/>
           <path d="M8 22 H224 V42 L214 34 L200 44 L186 35 L172 44 L158 34 L144 45 L130 35 L116 44 L102 34 L88 45 L74 35 L60 44 L46 34 L32 45 L18 35 L8 42 Z"
-            transform="translate(${shift.toFixed(1)} ${moving ? -3 : 0})"
+            transform="translate(${shift.toFixed(1)} 0)"
             fill="var(--vec-applied)" fill-opacity="0.25" stroke="var(--vec-applied)" stroke-width="1.4"/>
           <path d="M8 66 H224 V46 L214 53 L200 44 L186 53 L172 44 L158 53 L144 43 L130 53 L116 43 L102 54 L88 44 L74 53 L60 44 L46 53 L32 44 L18 52 L8 46 Z"
             fill="var(--muted)" fill-opacity="0.28" stroke="var(--muted)" stroke-width="1.4"/>
@@ -285,8 +380,7 @@
   function renderBlockMode() {
     const ev = M.evaluateBlock({
       mass: state.mass,
-      muS: state.muS,
-      muK: state.muK,
+      surface: state.surface,
       appliedForce: state.appliedForce,
       velocity: state.v,
     });
@@ -296,10 +390,10 @@
 
     const bannerMap = {
       rest: ['ok', S.pick('At rest with zero applied force — no tendency to move, so friction f = 0 N.', '木塊靜止且沒有外加推力，沒有相對滑動趨勢，故摩擦力 f = 0 N。')],
-      static: ['ok', S.pick(`Static equilibrium: friction self-adjusts to ${S.fmt(Math.abs(ev.friction), 1)} N to balance the ${S.fmt(Math.abs(state.appliedForce), 1)} N push/pull (a = 0).`, `靜力平衡：靜摩擦力自動調節至 ${S.fmt(Math.abs(ev.friction), 1)} N，剛好抵銷 ${S.fmt(Math.abs(state.appliedForce), 1)} N 外力（加速度 a = 0）。`)],
-      threshold: ['warn', S.pick(`At the verge of slipping! Static friction has reached its maximum f_s,max = ${S.fmt(ev.fsMax, 1)} N.`, `臨界即將滑動！靜摩擦力已達最大值 f_s,max = ${S.fmt(ev.fsMax, 1)} N。`)],
-      sliding: ['warn', S.pick(`Sliding! Friction drops to constant kinetic friction f_k = ${S.fmt(ev.fk, 1)} N opposing motion.`, `正在滑動！摩擦力跌至恆定的動摩擦力 f_k = ${S.fmt(ev.fk, 1)} N，方向與速度相反。`)],
-      braking: ['bad', S.pick(`Decelerating under kinetic friction f_k = ${S.fmt(ev.fk, 1)} N until v reaches 0 m s⁻¹.`, `正在減速！動摩擦力 f_k = ${S.fmt(ev.fk, 1)} N 使木塊減速直至靜止。`)],
+      static: ['ok', S.pick(`At rest (equilibrium): friction self-adjusts to ${S.fmt(Math.abs(ev.friction), 1)} N to balance the ${S.fmt(Math.abs(state.appliedForce), 1)} N push/pull (a = 0).`, `保持靜止（力平衡）：摩擦力自動調節至 ${S.fmt(Math.abs(ev.friction), 1)} N，剛好抵銷 ${S.fmt(Math.abs(state.appliedForce), 1)} N 外力（加速度 a = 0）。`)],
+      threshold: ['warn', S.pick(`On the verge of slipping! Friction has reached its maximum value f_max = ${S.fmt(ev.fMax, 1)} N.`, `臨界即將滑動！摩擦力已達最大值 f_max = ${S.fmt(ev.fMax, 1)} N。`)],
+      sliding: ['warn', S.pick(`Sliding! Friction stays constant at its maximum magnitude f = f_max = ${S.fmt(ev.fMax, 1)} N opposing motion.`, `正在滑動！摩擦力維持在最大值 f = f_max = ${S.fmt(ev.fMax, 1)} N 不變，方向與速度相反。`)],
+      braking: ['bad', S.pick(`Decelerating under constant friction f = f_max = ${S.fmt(ev.fMax, 1)} N until v reaches 0 m s⁻¹.`, `正在減速！恆定的摩擦力 f = f_max = ${S.fmt(ev.fMax, 1)} N 使木塊減速直至靜止。`)],
     };
     const [tone, msg] = bannerMap[ev.regime] || bannerMap.rest;
     els.statusBanner.className = `status-banner ${tone}`;
@@ -319,7 +413,7 @@
     const fricLen = Math.abs(ev.friction) < 0.05 ? 0 : Math.min(138, Math.max(22, Math.abs(ev.friction) * pxPerN * 1.45));
     const netLen = Math.abs(ev.netForce) < 0.05 ? 0 : Math.min(138, Math.max(22, Math.abs(ev.netForce) * pxPerN * 1.45));
 
-    const offsetPx = ((state.x * 55) % 40 + 40) % 40;
+    const offsetPx = wrapMod(state.x * 55, 40);
     let ticks = '';
     for (let tx = 40 - offsetPx; tx <= 700; tx += 40) {
       ticks += `<line x1="${tx.toFixed(1)}" y1="${groundY}" x2="${(tx - 10).toFixed(1)}" y2="${groundY + 12}" stroke="var(--rule)" stroke-width="1.5"/>`;
@@ -337,13 +431,16 @@
     const velLen = Math.abs(state.v) < 0.02 ? 0 : Math.min(90, 20 + Math.abs(state.v) * 10);
     const velDir = Math.sign(state.v);
 
-    const roughnessStroke = state.muS > 0.45 ? '4 2' : (state.muS > 0.2 ? '8 4' : 'none');
+    const roughnessStroke = state.surface === 'sandpaper' ? '4 2' : (state.surface === 'wood' ? '8 4' : 'none');
 
     els.apparatus.innerHTML = `
       <rect x="0" y="0" width="740" height="278" fill="var(--surface)"/>
+      ${drawSpeedBackdrop(state.x, state.v, groundY, cx)}
       <rect x="24" y="${groundY}" width="692" height="44" fill="var(--panel)" stroke="none"/>
+      ${drawSurfaceTexture(state.x, groundY, state.surface)}
       <line x1="24" y1="${groundY}" x2="716" y2="${groundY}" stroke="var(--ink)" stroke-width="2.4" stroke-dasharray="${roughnessStroke}"/>
       ${ticks}
+      <rect x="34" y="232" width="112" height="19" rx="4" fill="var(--pill-bg)" opacity="0.88"/>
       <text x="42" y="246" fill="var(--muted)" font-size="12" class="mono">s = ${S.fmt(state.x, 2)} m</text>
 
       <!-- Block -->
@@ -384,7 +481,7 @@
       <!-- Friction f along contact -->
       ${fricLen > 0 ? S.svgArrow(fricStartX, groundY - 3, fricEndX, groundY - 3, {
         color: 'var(--vec-friction)',
-        label: `${moving ? 'f_k' : 'f_s'} = ${S.fmt(Math.abs(ev.friction), 1)} N`,
+        label: `f = ${S.fmt(Math.abs(ev.friction), 1)} N`,
         labelDx: fricDir * 6,
         labelDy: 24,
         labelAnchor: fricDir > 0 ? 'start' : 'end',
@@ -415,8 +512,8 @@
 
     els.readoutStrip.innerHTML = [
       [S.pick('Applied F', '外加力 F'), `${S.signed(state.appliedForce, 1)} N`, ''],
-      [S.pick('Friction f', '摩擦力 f'), `${S.signed(ev.friction, 1)} N`, moving ? S.pick('Kinetic f_k', '動摩擦 f_k') : S.pick('Static f_s', '靜摩擦 f_s')],
-      [S.pick('f_s,max / f_k', '最大靜 / 動摩擦'), `${S.fmt(ev.fsMax, 1)} / ${S.fmt(ev.fk, 1)} N`, `μ_s=${state.muS.toFixed(2)}, μ_k=${state.muK.toFixed(2)}`],
+      [S.pick('Friction f', '摩擦力 f'), `${S.signed(ev.friction, 1)} N`, moving ? S.pick('Sliding (f = f_max)', '滑動中（f = f_max）') : S.pick('At rest', '靜止')],
+      [S.pick('Max friction f_max', '最大摩擦力 f_max'), `${S.fmt(ev.fMax, 1)} N`, surfaceLabel(state.surface)],
       [S.pick('Net Force F_net', '淨力 F_net'), `${S.signed(ev.netForce, 1)} N`, ''],
       [S.pick('Acceleration a', '加速度 a'), `${S.signed(ev.acc, 2)} m s⁻²`, ''],
       [S.pick('Velocity v', '速度 v'), `${S.signed(state.v, 2)} m s⁻¹`, ''],
@@ -433,12 +530,12 @@
     els.workingBody.innerHTML = `
       <div class="step-math">
         <div class="step-line">1. <b>${S.pick('Normal reaction', '法向反作用力')}:</b> R = W = m g = ${state.mass.toFixed(1)} × 9.81 = <b>${S.fmt(ev.normal, 2)} N</b></div>
-        <div class="step-line">2. <b>${S.pick('Friction limits', '摩擦極限值')}:</b> f<sub>s,max</sub> = μ<sub>s</sub> R = ${state.muS.toFixed(2)} × ${S.fmt(ev.normal, 2)} = <b>${S.fmt(ev.fsMax, 2)} N</b>; f<sub>k</sub> = μ<sub>k</sub> R = <b>${S.fmt(ev.fk, 2)} N</b></div>
-        <div class="step-line">3. <b>${S.pick('Regime check', '狀態判斷')}:</b> ${moving
-          ? S.pick(`Block is moving (v = ${S.fmt(state.v, 2)} m s⁻¹), so kinetic friction f = ${S.signed(ev.friction, 2)} N.`, `木塊正在移動（v = ${S.fmt(state.v, 2)} m s⁻¹），故動摩擦力 f = ${S.signed(ev.friction, 2)} N。`)
-          : (Math.abs(state.appliedForce) <= ev.fsMax
-              ? S.pick(`|F| = ${S.fmt(Math.abs(state.appliedForce), 1)} N ≤ f<sub>s,max</sub> → stays at rest, f<sub>s</sub> balances F.`, `|F| = ${S.fmt(Math.abs(state.appliedForce), 1)} N ≤ f<sub>s,max</sub> → 保持靜止，靜摩擦力抵銷外力。`)
-              : S.pick(`|F| > f<sub>s,max</sub> → breaks away! Friction drops to f<sub>k</sub> = ${S.fmt(ev.fk, 2)} N.`, `|F| > f<sub>s,max</sub> → 開始滑動！摩擦力降至 f<sub>k</sub> = ${S.fmt(ev.fk, 2)} N。`))
+        <div class="step-line">2. <b>${S.pick('Maximum friction (depends on surface & R)', '最大摩擦力（取決於接觸面與法向反作用力 R）')}:</b> f<sub>max</sub> = <b>${S.fmt(ev.fMax, 2)} N</b> (${S.esc(surfaceLabel(state.surface))})</div>
+        <div class="step-line">3. <b>${S.pick('Motion check', '運動狀態判斷')}:</b> ${moving
+          ? S.pick(`Block is sliding (v = ${S.fmt(state.v, 2)} m s⁻¹), so friction remains constant at |f| = f<sub>max</sub> = ${S.fmt(ev.fMax, 2)} N opposing motion (f = ${S.signed(ev.friction, 2)} N).`, `木塊正在滑動（v = ${S.fmt(state.v, 2)} m s⁻¹），摩擦力維持在最大值 |f| = f<sub>max</sub> = ${S.fmt(ev.fMax, 2)} N，方向與速度相反（f = ${S.signed(ev.friction, 2)} N）。`)
+          : (Math.abs(state.appliedForce) <= ev.fMax
+              ? S.pick(`|F| = ${S.fmt(Math.abs(state.appliedForce), 1)} N ≤ f<sub>max</sub> → stays at rest, friction balances F (f = ${S.signed(ev.friction, 2)} N).`, `|F| = ${S.fmt(Math.abs(state.appliedForce), 1)} N ≤ f<sub>max</sub> → 保持靜止，摩擦力剛好抵銷外力（f = ${S.signed(ev.friction, 2)} N）。`)
+              : S.pick(`|F| > f<sub>max</sub> → starts sliding! Friction remains at |f| = f<sub>max</sub> = ${S.fmt(ev.fMax, 2)} N opposing motion.`, `|F| > f<sub>max</sub> → 開始滑動！摩擦力維持在最大值 |f| = f<sub>max</sub> = ${S.fmt(ev.fMax, 2)} N，阻礙滑動。`))
         }</div>
         <div class="step-line">4. <b>${S.pick('Newton’s 2nd Law', '牛頓第二定律')}:</b> a = F<sub>net</sub> / m = ${S.signed(ev.netForce, 2)} / ${state.mass.toFixed(1)} = <b>${S.signed(ev.acc, 2)} m s⁻²</b></div>
       </div>
@@ -449,22 +546,20 @@
     els.curveTitle.innerHTML = S.pick('Friction |f| vs Applied Force |F|', '摩擦力 |f| －外力 |F| 關係圖');
     const curve = M.frictionCurvePoints({
       mass: state.mass,
-      muS: state.muS,
-      muK: state.muK,
+      surface: state.surface,
       maxForce: Math.max(40, Math.abs(state.appliedForce) * 1.15),
     });
     const padL = 48, padR = 18, padT = 22, padB = 34;
     const w = 380 - padL - padR;
     const h = 210 - padT - padB;
-    const maxY = Math.max(curve.fsMax * 1.28, 12);
+    const maxY = Math.max(curve.fMax * 1.28, 12);
     const maxX = Math.max(curve.topF, 20);
     const sx = fVal => padL + (fVal / maxX) * w;
     const sy = fVal => padT + h - (fVal / maxY) * h;
 
     const p0 = `${sx(0).toFixed(1)},${sy(0).toFixed(1)}`;
-    const p1 = `${sx(curve.fsMax).toFixed(1)},${sy(curve.fsMax).toFixed(1)}`;
-    const p2 = `${sx(curve.fsMax).toFixed(1)},${sy(curve.fk).toFixed(1)}`;
-    const p3 = `${sx(maxX).toFixed(1)},${sy(curve.fk).toFixed(1)}`;
+    const p1 = `${sx(curve.fMax).toFixed(1)},${sy(curve.fMax).toFixed(1)}`;
+    const p2 = `${sx(maxX).toFixed(1)},${sy(curve.fMax).toFixed(1)}`;
 
     const curX = Math.min(maxX, Math.abs(state.appliedForce));
     const curY = Math.abs(ev.friction);
@@ -473,19 +568,15 @@
       <rect x="0" y="0" width="380" height="210" fill="var(--surface)"/>
       <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + h}" stroke="var(--ink)" stroke-width="1.5"/>
       <line x1="${padL}" y1="${padT + h}" x2="${padL + w}" y2="${padT + h}" stroke="var(--ink)" stroke-width="1.5"/>
-      <line x1="${padL}" y1="${sy(curve.fsMax).toFixed(1)}" x2="${sx(curve.fsMax).toFixed(1)}" y2="${sy(curve.fsMax).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
-      <line x1="${padL}" y1="${sy(curve.fk).toFixed(1)}" x2="${sx(curve.fsMax).toFixed(1)}" y2="${sy(curve.fk).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
-      <line x1="${sx(curve.fsMax).toFixed(1)}" y1="${padT + h}" x2="${sx(curve.fsMax).toFixed(1)}" y2="${sy(curve.fsMax).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
-      <polyline points="${p0} ${p1}" fill="none" stroke="var(--vec-friction)" stroke-width="2.6"/>
-      <line x1="${sx(curve.fsMax).toFixed(1)}" y1="${sy(curve.fsMax).toFixed(1)}" x2="${sx(curve.fsMax).toFixed(1)}" y2="${sy(curve.fk).toFixed(1)}" stroke="var(--vec-friction)" stroke-width="1.8" stroke-dasharray="4 3"/>
-      <polyline points="${p2} ${p3}" fill="none" stroke="var(--vec-friction)" stroke-width="2.6"/>
+      <line x1="${padL}" y1="${sy(curve.fMax).toFixed(1)}" x2="${sx(curve.fMax).toFixed(1)}" y2="${sy(curve.fMax).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
+      <line x1="${sx(curve.fMax).toFixed(1)}" y1="${padT + h}" x2="${sx(curve.fMax).toFixed(1)}" y2="${sy(curve.fMax).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
+      <polyline points="${p0} ${p1} ${p2}" fill="none" stroke="var(--vec-friction)" stroke-width="2.6"/>
       <circle cx="${sx(curX).toFixed(1)}" cy="${sy(curY).toFixed(1)}" r="5.5" fill="var(--action)" stroke="var(--surface)" stroke-width="1.8"/>
-      <text x="${padL - 6}" y="${sy(curve.fsMax) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">f_s,max</text>
-      <text x="${padL - 6}" y="${sy(curve.fk) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">f_k</text>
+      <text x="${padL - 6}" y="${sy(curve.fMax) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">f_max</text>
       <text x="${padL + w / 2}" y="200" text-anchor="middle" fill="var(--muted)" font-size="11.5">|F| (N)</text>
       <text x="15" y="${padT + h / 2}" text-anchor="middle" fill="var(--muted)" font-size="11.5" transform="rotate(-90 15 ${padT + h / 2})">|f| (N)</text>
-      <text x="${sx(curve.fsMax * 0.45).toFixed(1)}" y="${(sy(curve.fsMax * 0.45) - 10).toFixed(1)}" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">${S.pick('Static', '靜摩擦')}</text>
-      <text x="${sx((curve.fsMax + maxX) * 0.55).toFixed(1)}" y="${(sy(curve.fk) - 10).toFixed(1)}" fill="var(--vec-friction)" font-size="11" font-weight="700" text-anchor="middle">${S.pick('Kinetic', '動摩擦')}</text>
+      <text x="${sx(curve.fMax * 0.45).toFixed(1)}" y="${(sy(curve.fMax * 0.45) - 10).toFixed(1)}" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">${S.pick('At rest', '靜止')}</text>
+      <text x="${sx((curve.fMax + maxX) * 0.55).toFixed(1)}" y="${(sy(curve.fMax) - 10).toFixed(1)}" fill="var(--vec-friction)" font-size="11" font-weight="700" text-anchor="middle">${S.pick('Sliding', '滑動')}</text>
     `;
   }
 
@@ -536,11 +627,10 @@
   function renderTrayMode() {
     const info = M.evaluateTray({
       boxMass: state.boxMass,
-      muS: state.muS,
-      muK: state.muK,
+      surface: state.surface,
       trayAcc: state.trayAcc,
     });
-    els.sceneTitle.innerHTML = S.pick('Box Riding on an Accelerating Tray', '加速托盤上的木塊（靜摩擦力提供加速）');
+    els.sceneTitle.innerHTML = S.pick('Box Riding on an Accelerating Tray', '加速托盤上的木塊（摩擦力提供加速）');
 
     if (Math.abs(state.trayAcc) < 0.05) {
       els.statusBanner.className = 'status-banner ok';
@@ -548,14 +638,14 @@
     } else if (!info.slipping) {
       els.statusBanner.className = 'status-banner ok';
       els.statusBanner.textContent = S.pick(
-        `Moving together! Static friction (${S.signed(info.friction, 1)} N) points in the SAME direction as tray acceleration (|a_tray| ≤ μ_s g = ${S.fmt(info.aMax, 2)} m s⁻²).`,
-        `沒有打滑！靜摩擦力 (${S.signed(info.friction, 1)} N) 與托盤加速方向相同，帶動木塊一起加速（|a_盤| ≤ μ_s g = ${S.fmt(info.aMax, 2)} m s⁻²）。`
+        `Moving together! Friction (${S.signed(info.friction, 1)} N) points in the SAME direction as tray acceleration (|a_tray| ≤ a_max = ${S.fmt(info.aMax, 2)} m s⁻²).`,
+        `沒有打滑！摩擦力 (${S.signed(info.friction, 1)} N) 與托盤加速方向相同，帶動木塊一起加速（|a_盤| ≤ a_max = ${S.fmt(info.aMax, 2)} m s⁻²）。`
       );
     } else {
       els.statusBanner.className = 'status-banner bad';
       els.statusBanner.textContent = S.pick(
-        `Slipping! |a_tray| exceeds μ_s g (${S.fmt(info.aMax, 2)} m s⁻²), so box lags behind tray while kinetic friction accelerates it at ${S.signed(info.boxAcc, 2)} m s⁻².`,
-        `發生打滑！|a_盤| 超過 μ_s g (${S.fmt(info.aMax, 2)} m s⁻²)，木塊相對托盤向後滑，動摩擦力只提供 ${S.signed(info.boxAcc, 2)} m s⁻² 加速度。`
+        `Slipping! |a_tray| exceeds a_max (${S.fmt(info.aMax, 2)} m s⁻²), so the box lags behind the tray while maximum friction f_max accelerates it at ${S.signed(info.boxAcc, 2)} m s⁻².`,
+        `發生打滑！|a_盤| 超過 a_max (${S.fmt(info.aMax, 2)} m s⁻²)，木塊相對托盤向後滑，最大摩擦力 f_max 提供 ${S.signed(info.boxAcc, 2)} m s⁻² 加速度。`
       );
     }
 
@@ -570,7 +660,7 @@
     const boxBy = trayTop - boxH;
     const boxCy = boxBy + boxH / 2;
 
-    const offsetPx = ((state.trayX * 55) % 40 + 40) % 40;
+    const offsetPx = wrapMod(state.trayX * 55, 40);
     let ticks = '';
     for (let tx = 40 - offsetPx; tx <= 700; tx += 40) {
       ticks += `<line x1="${tx.toFixed(1)}" y1="${groundY}" x2="${(tx - 10).toFixed(1)}" y2="${groundY + 12}" stroke="var(--rule)" stroke-width="1.5"/>`;
@@ -585,6 +675,7 @@
 
     els.apparatus.innerHTML = `
       <rect x="0" y="0" width="740" height="278" fill="var(--surface)"/>
+      ${drawSpeedBackdrop(state.trayX, state.trayV, groundY, trayCx)}
       <rect x="24" y="${groundY}" width="692" height="36" fill="var(--panel)"/>
       <line x1="24" y1="${groundY}" x2="716" y2="${groundY}" stroke="var(--ink)" stroke-width="2.2"/>
       ${ticks}
@@ -623,7 +714,7 @@
       })}
       ${fricLen > 0 ? S.svgArrow(boxCx, trayTop - 3, boxCx + fDir * fricLen, trayTop - 3, {
         color: 'var(--vec-friction)',
-        label: `${info.slipping ? 'f_k' : 'f_s'} = ${S.fmt(Math.abs(info.friction), 1)} N`,
+        label: `f = ${S.fmt(Math.abs(info.friction), 1)} N`,
         labelDx: fDir * 8,
         labelDy: -14,
         labelAnchor: fDir > 0 ? 'start' : 'end',
@@ -633,8 +724,8 @@
     els.readoutStrip.innerHTML = [
       [S.pick('Tray acc a_tray', '托盤加速度'), `${S.signed(state.trayAcc, 2)} m s⁻²`, ''],
       [S.pick('Box acc a_box', '木塊加速度'), `${S.signed(info.boxAcc, 2)} m s⁻²`, info.slipping ? S.pick('Slipping', '相對滑動') : S.pick('No slip', '無滑動')],
-      [S.pick('Friction on box', '木塊所受摩擦力'), `${S.signed(info.friction, 1)} N`, S.pick('Forward drive', '向前推動')],
-      [S.pick('Max no-slip a', '不打滑最大加速度'), `${S.fmt(info.aMax, 2)} m s⁻²`, `μ_s g`],
+      [S.pick('Friction on box', '木塊所受摩擦力'), `${S.signed(info.friction, 1)} N`, `f_max = ${S.fmt(info.fMax, 1)} N`],
+      [S.pick('Max no-slip a', '不打滑最大加速度'), `${S.fmt(info.aMax, 2)} m s⁻²`, 'f_max / m'],
     ].map(([lbl, val, sub]) => `
       <div class="kpi">
         <div class="kpi-label">${S.esc(lbl)}</div>
@@ -648,7 +739,7 @@
     const padL = 48, padR = 18, padT = 22, padB = 34;
     const w = 380 - padL - padR, h = 210 - padT - padB;
     const maxA = Math.max(8, info.aMax * 1.35);
-    const maxF = Math.max(info.fsMax * 1.28, 10);
+    const maxF = Math.max(info.fMax * 1.28, 10);
     const sx = aVal => padL + (aVal / maxA) * w;
     const sy = fVal => padT + h - (fVal / maxF) * h;
 
@@ -656,22 +747,24 @@
       <rect x="0" y="0" width="380" height="210" fill="var(--surface)"/>
       <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + h}" stroke="var(--ink)" stroke-width="1.5"/>
       <line x1="${padL}" y1="${padT + h}" x2="${padL + w}" y2="${padT + h}" stroke="var(--ink)" stroke-width="1.5"/>
-      <polyline points="${sx(0).toFixed(1)},${sy(0).toFixed(1)} ${sx(info.aMax).toFixed(1)},${sy(info.fsMax).toFixed(1)}" fill="none" stroke="var(--vec-friction)" stroke-width="2.5"/>
-      <line x1="${sx(info.aMax).toFixed(1)}" y1="${sy(info.fsMax).toFixed(1)}" x2="${sx(info.aMax).toFixed(1)}" y2="${sy(info.fk).toFixed(1)}" stroke="var(--vec-friction)" stroke-dasharray="4 3"/>
-      <polyline points="${sx(info.aMax).toFixed(1)},${sy(info.fk).toFixed(1)} ${sx(maxA).toFixed(1)},${sy(info.fk).toFixed(1)}" fill="none" stroke="var(--vec-friction)" stroke-width="2.5"/>
+      <line x1="${padL}" y1="${sy(info.fMax).toFixed(1)}" x2="${sx(info.aMax).toFixed(1)}" y2="${sy(info.fMax).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
+      <line x1="${sx(info.aMax).toFixed(1)}" y1="${padT + h}" x2="${sx(info.aMax).toFixed(1)}" y2="${sy(info.fMax).toFixed(1)}" stroke="var(--rule)" stroke-dasharray="4 3"/>
+      <polyline points="${sx(0).toFixed(1)},${sy(0).toFixed(1)} ${sx(info.aMax).toFixed(1)},${sy(info.fMax).toFixed(1)} ${sx(maxA).toFixed(1)},${sy(info.fMax).toFixed(1)}" fill="none" stroke="var(--vec-friction)" stroke-width="2.5"/>
       <circle cx="${sx(Math.min(maxA, Math.abs(state.trayAcc))).toFixed(1)}" cy="${sy(Math.abs(info.friction)).toFixed(1)}" r="5.5" fill="var(--action)" stroke="var(--surface)" stroke-width="1.8"/>
-      <text x="${padL - 6}" y="${sy(info.fsMax) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">f_s,max</text>
+      <text x="${padL - 6}" y="${sy(info.fMax) + 4}" text-anchor="end" fill="var(--muted)" font-size="10.5" class="mono">f_max</text>
       <text x="${padL + w / 2}" y="200" text-anchor="middle" fill="var(--muted)" font-size="11.5">|a_tray| (m s⁻²)</text>
       <text x="15" y="${padT + h / 2}" text-anchor="middle" fill="var(--muted)" font-size="11.5" transform="rotate(-90 15 ${padT + h / 2})">|f| (N)</text>
+      <text x="${sx(info.aMax * 0.45).toFixed(1)}" y="${(sy(info.fMax * 0.45) - 10).toFixed(1)}" fill="var(--accent)" font-size="11" font-weight="700" text-anchor="middle">${S.pick('No slip', '無滑動')}</text>
+      <text x="${sx((info.aMax + maxA) * 0.55).toFixed(1)}" y="${(sy(info.fMax) - 10).toFixed(1)}" fill="var(--vec-friction)" font-size="11" font-weight="700" text-anchor="middle">${S.pick('Slipping', '滑動')}</text>
     `;
 
     renderVelocityChart();
     els.workingBody.innerHTML = `
       <div class="step-math">
-        <div class="step-line">1. <b>${S.pick('Max static acceleration', '不打滑最大加速度')}:</b> a<sub>max</sub> = μ<sub>s</sub> g = ${state.muS.toFixed(2)} × 9.81 = <b>${S.fmt(info.aMax, 2)} m s⁻²</b></div>
+        <div class="step-line">1. <b>${S.pick('Maximum friction & no-slip acceleration', '最大摩擦力與不打滑最大加速度')}:</b> f<sub>max</sub> = <b>${S.fmt(info.fMax, 2)} N</b> (${S.esc(surfaceLabel(state.surface))}), a<sub>max</sub> = f<sub>max</sub> / m = ${S.fmt(info.fMax, 2)} / ${state.boxMass.toFixed(1)} = <b>${S.fmt(info.aMax, 2)} m s⁻²</b></div>
         <div class="step-line">2. <b>${S.pick('Horizontal FBD of box', '木塊水平隔離體圖')}:</b> ${info.slipping
-          ? S.pick(`|a<sub>tray</sub>| > a<sub>max</sub> → slips! Box accelerates at μ<sub>k</sub> g = ${S.signed(info.boxAcc, 2)} m s⁻².`, `|a<sub>盤</sub>| > a<sub>max</sub> → 發生相對滑動，木塊加速度為 μ<sub>k</sub> g = ${S.signed(info.boxAcc, 2)} m s⁻²。`)
-          : S.pick(`|a<sub>tray</sub>| ≤ a<sub>max</sub> → no slip! Static friction f<sub>s</sub> = m a<sub>tray</sub> = ${S.signed(info.friction, 2)} N.`, `|a<sub>盤</sub>| ≤ a<sub>max</sub> → 沒有打滑，靜摩擦力 f<sub>s</sub> = m a<sub>盤</sub> = ${S.signed(info.friction, 2)} N。`)}</div>
+          ? S.pick(`|a<sub>tray</sub>| > a<sub>max</sub> → slips! Maximum friction f = ${S.signed(info.friction, 2)} N accelerates the box at a<sub>box</sub> = f / m = ${S.signed(info.boxAcc, 2)} m s⁻².`, `|a<sub>盤</sub>| > a<sub>max</sub> → 發生相對滑動！最大摩擦力 f = ${S.signed(info.friction, 2)} N 使木塊以 a<sub>木塊</sub> = f / m = ${S.signed(info.boxAcc, 2)} m s⁻² 加速。`)
+          : S.pick(`|a<sub>tray</sub>| ≤ a<sub>max</sub> → no slip! Friction f = m a<sub>tray</sub> = ${S.signed(info.friction, 2)} N.`, `|a<sub>盤</sub>| ≤ a<sub>max</sub> → 沒有打滑，摩擦力 f = m a<sub>盤</sub> = ${S.signed(info.friction, 2)} N。`)}</div>
       </div>
     `;
   }
@@ -714,23 +807,6 @@
     const preset = M.SURFACES[btn.dataset.surface];
     if (!preset) return;
     state.surface = preset.id;
-    state.muS = preset.muS;
-    state.muK = preset.muK;
-    syncOutputs();
-    renderAll();
-  });
-
-  els.muS.addEventListener('input', () => {
-    state.surface = 'custom';
-    state.muS = els.muS.valueAsNumber;
-    if (state.muK > state.muS) state.muK = Number((state.muS * 0.8).toFixed(2));
-    syncOutputs();
-    renderAll();
-  });
-
-  els.muK.addEventListener('input', () => {
-    state.surface = 'custom';
-    state.muK = Math.min(state.muS, els.muK.valueAsNumber);
     syncOutputs();
     renderAll();
   });
@@ -743,7 +819,7 @@
 
   els.appliedForce.addEventListener('input', () => {
     state.appliedForce = els.appliedForce.valueAsNumber;
-    const ev = M.evaluateBlock({ mass: state.mass, muS: state.muS, muK: state.muK, appliedForce: state.appliedForce, velocity: state.v });
+    const ev = M.evaluateBlock({ mass: state.mass, surface: state.surface, appliedForce: state.appliedForce, velocity: state.v });
     if (ev.regime === 'sliding' && !state.playing) {
       state.playing = true;
       setPlayLabel(true);
@@ -807,19 +883,19 @@
       if (state.mode === 'block') {
         const next = M.stepBlock(
           { x: state.x, v: state.v },
-          { mass: state.mass, muS: state.muS, muK: state.muK, appliedForce: state.appliedForce },
+          { mass: state.mass, surface: state.surface, appliedForce: state.appliedForce },
           rawDt
         );
         state.t += rawDt;
         state.x = next.x;
         state.v = next.v;
         recordHistory();
-        if (next.v === 0 && Math.abs(state.appliedForce) <= next.fsMax && state.activeCheckpoint === 'braking') {
+        if (next.v === 0 && Math.abs(state.appliedForce) <= next.fMax && state.activeCheckpoint === 'braking') {
           state.playing = false;
           setPlayLabel(false);
         }
       } else {
-        const info = M.evaluateTray({ boxMass: state.boxMass, muS: state.muS, muK: state.muK, trayAcc: state.trayAcc });
+        const info = M.evaluateTray({ boxMass: state.boxMass, surface: state.surface, trayAcc: state.trayAcc });
         state.t += rawDt;
         state.trayV += state.trayAcc * rawDt;
         state.trayX += state.trayV * rawDt;
