@@ -12,7 +12,6 @@
     appliedForce: 10.0,
     boxMass: 2.0,
     trayAcc: 2.5,
-    showMicro: true,
     showNet: true,
     playing: false,
     t: 0,
@@ -23,7 +22,6 @@
     boxX: 0,
     boxV: 0,
     velHistory: [],
-    activeCheckpoint: 'static',
   };
 
   const els = {
@@ -41,14 +39,10 @@
     trayAccOut: byId('trayAccOut'),
     blockControls: byId('blockControls'),
     trayControls: byId('trayControls'),
-    showMicro: byId('showMicro'),
     showNet: byId('showNet'),
     play: byId('play'),
     reset: byId('reset'),
-    checkpointBar: byId('checkpointBar'),
-    statusBanner: byId('statusBanner'),
     sceneTitle: byId('sceneTitle'),
-    fbdLegend: byId('fbdLegend'),
     apparatus: byId('apparatus'),
     readoutStrip: byId('readoutStrip'),
     curveTitle: byId('curveTitle'),
@@ -150,105 +144,6 @@
     els.trayAcc.value = state.trayAcc;
     els.trayAccOut.textContent = `${S.signed(state.trayAcc, 1)} m s⁻²`;
     syncSurfaceButtons();
-  }
-
-  function applyCheckpoint(id) {
-    state.activeCheckpoint = id;
-    if (state.mode === 'block') {
-      const ev0 = M.evaluateBlock({
-        mass: state.mass,
-        surface: state.surface,
-        appliedForce: 0,
-        velocity: 0,
-      });
-      if (id === 'rest') {
-        state.playing = false;
-        state.appliedForce = 0;
-        resetKinematics();
-      } else if (id === 'static') {
-        state.playing = false;
-        state.appliedForce = Math.round(Math.min(60, Math.max(2, ev0.fMax * 0.55)) * 2) / 2;
-        resetKinematics();
-      } else if (id === 'threshold') {
-        state.playing = false;
-        state.appliedForce = Math.floor(Math.min(60, ev0.fMax) * 2) / 2;
-        resetKinematics();
-      } else if (id === 'sliding') {
-        state.appliedForce = Math.round(Math.min(60, ev0.fMax * 1.35 + 2) * 2) / 2;
-        resetKinematics();
-        state.v = 0.8;
-        state.velHistory = [{ t: 0, v: 0.8, v2: 0 }];
-        state.playing = true;
-      } else if (id === 'braking') {
-        state.appliedForce = 0;
-        resetKinematics();
-        state.v = 4.2;
-        state.velHistory = [{ t: 0, v: 4.2, v2: 0 }];
-        state.playing = true;
-      }
-    } else {
-      const info = M.evaluateTray({
-        boxMass: state.boxMass,
-        surface: state.surface,
-        trayAcc: 0,
-      });
-      resetKinematics();
-      if (id === 'together') {
-        state.trayAcc = Math.min(8, Math.max(0.6, Math.round(info.aMax * 0.65 * 5) / 5));
-        state.playing = true;
-      } else if (id === 'tray_threshold') {
-        state.trayAcc = Math.min(8, Math.max(0.2, Math.floor(info.aMax * 5) / 5));
-        state.playing = true;
-      } else if (id === 'slipping') {
-        state.trayAcc = Math.min(8, Math.max(info.aMax + 2.2, 5.4));
-        state.trayAcc = Math.round(state.trayAcc * 5) / 5;
-        state.playing = true;
-      }
-    }
-    setPlayLabel(state.playing);
-    syncOutputs();
-    renderAll();
-  }
-
-  function renderCheckpoints() {
-    const label = S.pick('Stages:', '教學階段：');
-    const items = state.mode === 'block'
-      ? [
-          ['rest', S.pick('At rest', '靜止')],
-          ['static', S.pick('Balanced (F < f_max)', '靜止平衡（F < f_max）')],
-          ['threshold', S.pick('About to slip (f_max)', '臨界滑動（f_max）')],
-          ['sliding', S.pick('Sliding (f = f_max)', '滑動（f = f_max）')],
-          ['braking', S.pick('Braking (F = 0)', '撤力煞停')],
-        ]
-      : [
-          ['together', S.pick('Move together', '一起加速')],
-          ['tray_threshold', S.pick('Threshold (a_max)', '臨界不打滑（a_max）')],
-          ['slipping', S.pick('Slipping on tray', '相對滑動')],
-        ];
-    els.checkpointBar.innerHTML = `<span class="checkpoints-label">${label}</span>` +
-      items.map(([id, text]) =>
-        `<button type="button" data-cp="${id}" aria-pressed="${state.activeCheckpoint === id}">${S.esc(text)}</button>`
-      ).join('');
-  }
-
-  function renderLegend() {
-    const items = state.mode === 'block'
-      ? [
-          ['--vec-weight', S.pick('Weight W', '重力 W'), false],
-          ['--vec-normal', S.pick('Normal reaction R', '法向反作用力 R'), false],
-          ['--vec-applied', S.pick('Applied force F', '外力 F'), false],
-          ['--vec-friction', S.pick('Friction f', '摩擦力 f'), false],
-          ...(state.showNet ? [['--vec-net', S.pick('Net force F_net', '淨力 F_net'), true]] : []),
-        ]
-      : [
-          ['--vec-weight', S.pick('Weight W', '重力 W'), false],
-          ['--vec-normal', S.pick('Normal reaction R', '法向反作用力 R'), false],
-          ['--vec-friction', S.pick('Friction f (drives box)', '摩擦力 f（推動木塊）'), false],
-          ['--vec-acc', S.pick('Acceleration a', '加速度 a'), true],
-        ];
-    els.fbdLegend.innerHTML = items.map(([cssVar, label, dashed]) =>
-      `<span class="legend-item"><span class="legend-swatch ${dashed ? 'dashed' : ''}" style="color:var(${cssVar})${dashed ? '' : `;background:var(${cssVar})`}"></span>${S.esc(label)}</span>`
-    ).join('');
   }
 
   function wrapMod(value, period) {
@@ -353,30 +248,6 @@
     return marks;
   }
 
-  function drawAsperityInset(x, y, moving, frictionMag) {
-    const shift = moving ? (Math.sin(state.x * 26) * 6) : Math.max(-4, Math.min(4, state.appliedForce * 0.08));
-    const statusText = moving
-      ? S.pick('Sliding rough peaks → f = f_max', '粗糙凹凸滑過 → f = f_max')
-      : (Math.abs(frictionMag) > 0.1
-          ? S.pick('Interlocked peaks → resists pull', '凹凸咬合 → 阻礙拉動')
-          : S.pick('Microscopic rough surfaces', '微觀粗糙接觸面'));
-    return `
-      <g transform="translate(${x} ${y})">
-        <rect x="0" y="0" width="232" height="72" rx="6" fill="var(--panel)" stroke="var(--rule)" stroke-width="1.3"/>
-        <text x="116" y="16" text-anchor="middle" fill="var(--accent)" font-size="11" font-weight="700">${S.esc(statusText)}</text>
-        <g clip-path="url(#microClip)">
-          <defs><clipPath id="microClip"><rect x="8" y="22" width="216" height="44" rx="3"/></clipPath></defs>
-          <rect x="8" y="22" width="216" height="44" fill="var(--surface)"/>
-          <path d="M8 22 H224 V42 L214 34 L200 44 L186 35 L172 44 L158 34 L144 45 L130 35 L116 44 L102 34 L88 45 L74 35 L60 44 L46 34 L32 45 L18 35 L8 42 Z"
-            transform="translate(${shift.toFixed(1)} 0)"
-            fill="var(--vec-applied)" fill-opacity="0.25" stroke="var(--vec-applied)" stroke-width="1.4"/>
-          <path d="M8 66 H224 V46 L214 53 L200 44 L186 53 L172 44 L158 53 L144 43 L130 53 L116 43 L102 54 L88 44 L74 53 L60 44 L46 53 L32 44 L18 52 L8 46 Z"
-            fill="var(--muted)" fill-opacity="0.28" stroke="var(--muted)" stroke-width="1.4"/>
-        </g>
-      </g>
-    `;
-  }
-
   function renderBlockMode() {
     const ev = M.evaluateBlock({
       mass: state.mass,
@@ -388,18 +259,7 @@
 
     els.sceneTitle.innerHTML = `${S.pick('Block on Horizontal Surface', '水平面上的木塊與隔離體圖')}`;
 
-    const bannerMap = {
-      rest: ['ok', S.pick('At rest with zero applied force — no tendency to move, so friction f = 0 N.', '木塊靜止且沒有外加推力，沒有相對滑動趨勢，故摩擦力 f = 0 N。')],
-      static: ['ok', S.pick(`At rest (equilibrium): friction self-adjusts to ${S.fmt(Math.abs(ev.friction), 1)} N to balance the ${S.fmt(Math.abs(state.appliedForce), 1)} N push/pull (a = 0).`, `保持靜止（力平衡）：摩擦力自動調節至 ${S.fmt(Math.abs(ev.friction), 1)} N，剛好抵銷 ${S.fmt(Math.abs(state.appliedForce), 1)} N 外力（加速度 a = 0）。`)],
-      threshold: ['warn', S.pick(`On the verge of slipping! Friction has reached its maximum value f_max = ${S.fmt(ev.fMax, 1)} N.`, `臨界即將滑動！摩擦力已達最大值 f_max = ${S.fmt(ev.fMax, 1)} N。`)],
-      sliding: ['warn', S.pick(`Sliding! Friction stays constant at its maximum magnitude f = f_max = ${S.fmt(ev.fMax, 1)} N opposing motion.`, `正在滑動！摩擦力維持在最大值 f = f_max = ${S.fmt(ev.fMax, 1)} N 不變，方向與速度相反。`)],
-      braking: ['bad', S.pick(`Decelerating under constant friction f = f_max = ${S.fmt(ev.fMax, 1)} N until v reaches 0 m s⁻¹.`, `正在減速！恆定的摩擦力 f = f_max = ${S.fmt(ev.fMax, 1)} N 使木塊減速直至靜止。`)],
-    };
-    const [tone, msg] = bannerMap[ev.regime] || bannerMap.rest;
-    els.statusBanner.className = `status-banner ${tone}`;
-    els.statusBanner.textContent = msg;
-
-    const cx = 345;
+    const cx = 370;
     const groundY = 208;
     const blockW = 104 + state.mass * 3;
     const blockH = 56 + state.mass * 2;
@@ -506,8 +366,6 @@
         labelDy: 5,
         labelAnchor: velDir > 0 ? 'start' : 'end',
       }) : `<text x="${cx}" y="30" text-anchor="middle" fill="var(--muted)" font-size="13" class="mono">v = 0.00 m s⁻¹ (${S.pick('stationary', '靜止')})</text>`}
-
-      ${state.showMicro ? drawAsperityInset(496, 10, moving, ev.friction) : ''}
     `;
 
     els.readoutStrip.innerHTML = [
@@ -631,23 +489,6 @@
       trayAcc: state.trayAcc,
     });
     els.sceneTitle.innerHTML = S.pick('Box Riding on an Accelerating Tray', '加速托盤上的木塊（摩擦力提供加速）');
-
-    if (Math.abs(state.trayAcc) < 0.05) {
-      els.statusBanner.className = 'status-banner ok';
-      els.statusBanner.textContent = S.pick('Tray acceleration is 0 — no horizontal friction is needed on the box.', '托盤加速度為 0，木塊無需水平摩擦力。');
-    } else if (!info.slipping) {
-      els.statusBanner.className = 'status-banner ok';
-      els.statusBanner.textContent = S.pick(
-        `Moving together! Friction (${S.signed(info.friction, 1)} N) points in the SAME direction as tray acceleration (|a_tray| ≤ a_max = ${S.fmt(info.aMax, 2)} m s⁻²).`,
-        `沒有打滑！摩擦力 (${S.signed(info.friction, 1)} N) 與托盤加速方向相同，帶動木塊一起加速（|a_盤| ≤ a_max = ${S.fmt(info.aMax, 2)} m s⁻²）。`
-      );
-    } else {
-      els.statusBanner.className = 'status-banner bad';
-      els.statusBanner.textContent = S.pick(
-        `Slipping! |a_tray| exceeds a_max (${S.fmt(info.aMax, 2)} m s⁻²), so the box lags behind the tray while maximum friction f_max accelerates it at ${S.signed(info.boxAcc, 2)} m s⁻².`,
-        `發生打滑！|a_盤| 超過 a_max (${S.fmt(info.aMax, 2)} m s⁻²)，木塊相對托盤向後滑，最大摩擦力 f_max 提供 ${S.signed(info.boxAcc, 2)} m s⁻² 加速度。`
-      );
-    }
 
     const groundY = 218;
     const trayW = 340;
@@ -774,10 +615,7 @@
     els.modeTray.setAttribute('aria-pressed', String(state.mode === 'tray'));
     els.blockControls.hidden = state.mode !== 'block';
     els.trayControls.hidden = state.mode !== 'tray';
-    els.showMicro.closest('label').hidden = state.mode !== 'block';
     els.showNet.closest('label').hidden = state.mode !== 'block';
-    renderCheckpoints();
-    renderLegend();
     if (state.mode === 'block') renderBlockMode();
     else renderTrayMode();
   }
@@ -786,7 +624,6 @@
   els.modeBlock.addEventListener('click', () => {
     state.mode = 'block';
     state.playing = false;
-    state.activeCheckpoint = 'static';
     resetKinematics();
     setPlayLabel(false);
     renderAll();
@@ -795,7 +632,6 @@
   els.modeTray.addEventListener('click', () => {
     state.mode = 'tray';
     state.playing = false;
-    state.activeCheckpoint = 'together';
     resetKinematics();
     setPlayLabel(false);
     renderAll();
@@ -846,19 +682,9 @@
     renderAll();
   });
 
-  els.showMicro.addEventListener('change', () => {
-    state.showMicro = els.showMicro.checked;
-    renderAll();
-  });
-
   els.showNet.addEventListener('change', () => {
     state.showNet = els.showNet.checked;
     renderAll();
-  });
-
-  els.checkpointBar.addEventListener('click', e => {
-    const btn = e.target.closest('button[data-cp]');
-    if (btn) applyCheckpoint(btn.dataset.cp);
   });
 
   els.play.addEventListener('click', () => {
@@ -890,10 +716,6 @@
         state.x = next.x;
         state.v = next.v;
         recordHistory();
-        if (next.v === 0 && Math.abs(state.appliedForce) <= next.fMax && state.activeCheckpoint === 'braking') {
-          state.playing = false;
-          setPlayLabel(false);
-        }
       } else {
         const info = M.evaluateTray({ boxMass: state.boxMass, surface: state.surface, trayAcc: state.trayAcc });
         state.t += rawDt;
