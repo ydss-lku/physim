@@ -256,10 +256,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   });
   function drawCloseUp(ctx,w,h,vx,vy,maxSpeed,colors,flight){
     const x=w*.42,y=h/2,radius=Math.min(32,h*.095,w*.08);
-    if(!renderExhibit || flight?.plate){
-      ctx.clearRect(0,0,w,h);
-      ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fillStyle=chartInk.muted;ctx.fill();
-    }
+    ctx.clearRect(0,0,w,h);
+    const finish=ctx.createRadialGradient(x-radius*.35,y-radius*.4,0,x,y,radius);
+    finish.addColorStop(0,'#fff');
+    finish.addColorStop(.45,'#8da9b8');
+    finish.addColorStop(.84,'#233c49');
+    finish.addColorStop(1,'#8ba7ac');
+    ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fillStyle=finish;ctx.fill();
     if(flight && launched && state.t>0 && state.t<flight.model.T){
       const metresToPixels=flight.scale*radius/flight.fieldRadius;
       drawFireTrail(ctx,flight.model,state.t,metresToPixels,
@@ -279,7 +282,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       drawArrow(ctx,x,y,...tips[1],colors[1],3,9);
     }
     drawArrow(ctx,x,y,...tips[2],colors[2],3,11);
-    ctx.font='bold 16px sans-serif';
+    ctx.font=w<130?'bold 12px sans-serif':'bold 16px sans-serif';
     const occupied=[];
     // Intersect the shaft with a padded label rectangle, including both arrow ends.
     function crosses(rect,tip){
@@ -517,7 +520,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame);
   }
   function syncCues(enabled){
-    if(renderExhibit?.useFlightPlate)enabled=false;
+
     if(enabled && !cueTimer){
       cueStart=performance.now();
       paintCues();
@@ -567,22 +570,31 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
     const frameTime=performance.now();
-    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=65;
+    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=32;
     const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
     if(inset)lastInsetPaint=frameTime;
     if(ballInset.hidden)lastInsetPaint=-Infinity;
     const preview=draft.theta!==state.theta || draft.v0!==state.v0 || draft.y0!==state.y0 ? draft : null;
     previewLabel.hidden=!preview;
     if(preview)previewLabel.textContent=labLanguage.pick("Preview","預覽");
-    const project=renderExhibit?renderExhibit({editable:!state.playing,editSpeed:draft.v0,ready,preview,impactAge:impactStart===null?-1:(performance.now()-impactStart)/1000,w,h,start,muzzleY:toPxY(state.y0),x:toPxX(pos.x),y:toPxY(pos.y),theta:state.theta,size:scale,view,inset,flight:{...p,time:state.t,y0:state.y0,g:gravity}}):
+    const project=renderExhibit?renderExhibit({editable:!state.playing,editSpeed:draft.v0,ready,preview,impactAge:impactStart===null?-1:(performance.now()-impactStart)/1000,w,h,start,muzzleY:toPxY(state.y0),x:toPxX(pos.x),y:toPxY(pos.y),theta:state.theta,size:scale,view,flight:{...p,time:state.t,y0:state.y0,g:gravity}}):
       (x,y)=>({x:toPxX(x),y:toPxY(y)});
     hideProbe();
     trajectoryView = {p,project};
+    if(inset){
+      const point=project(pos.x,pos.y);
+      const left=ballInset.offsetLeft,top=ballInset.offsetTop;
+      const overlaps=point.x>=left-8 && point.x<=left+inset.w+8 &&
+        point.y>=top-8 && point.y<=top+inset.h+8;
+      ballInset.classList.toggle('is-over-ball',launched && overlaps);
+    }
     placeRange(p,project,w,h);
     stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
     if(!canOrbit)stationHover=null;
-    updateStationValue();
-    placeRigHints(w,h);
+    if(!state.playing || state.t===0){
+      updateStationValue();
+      placeRigHints(w,h);
+    }
     syncCues(Boolean(renderExhibit && (!launched || canOrbit)));
     ctx.clearRect(0,0,w,h);
     const styles = getComputedStyle(document.querySelector(".shell"));
@@ -636,29 +648,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     if(launched && state.t>0 && state.t<p.T){
       drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
     }
-    if(!project.flightPlate)renderExhibit?.clearSpeedSilhouette(ctx,w,h);
+    renderExhibit?.clearSpeedSilhouette(ctx,w,h);
     const x=toPxX(pos.x), y=toPxY(pos.y);
     // A common speed scale makes all three vectors comparable throughout the flight.
 
-    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius,plate:project.flightPlate});
-    if(project.flightPlate){
-      const pt=project(pos.x,pos.y),age=impactStart===null?-1:(performance.now()-impactStart)/1000;
-      ctx.save();
-      for(let r=10;r<=pos.x+1e-8;r+=10){
-        ctx.globalAlpha=Math.min(1,Math.max(0,(state.t-r/p.vx+Math.max(0,age))/.45));
-        ctx.strokeStyle='#98e2dd';ctx.beginPath();
-        for(let n=-10;n<=10;n++){const a=n*.025,q=project(r*Math.cos(a),0,r*Math.sin(a));if(n===-10)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);}
-        ctx.stroke();
-        const mark=project(r*.98,0,r*.22);ctx.fillStyle='#b4ece8';ctx.font='11px system-ui';ctx.fillText(r+' m',mark.x,mark.y);
-      }
-      ctx.globalAlpha=1;ctx.fillStyle='#bfced2';ctx.strokeStyle='#34464b';ctx.beginPath();ctx.arc(pt.x,pt.y,4,0,2*Math.PI);ctx.fill();ctx.stroke();
-      if(age>=0 && age<1.65){
-        const k=age/1.65;
-        for(let i=0;i<20;i++){const a=i*2.4,r=3+26*(1-(1-k)**3);ctx.globalAlpha=.48*(1-k);ctx.fillStyle=i%2?'#b4a997':'#776e63';ctx.beginPath();ctx.ellipse(pt.x+r*Math.cos(a),pt.y+.3*r*Math.sin(a)-2*Math.abs(Math.sin(age*6+i)),2+3*k,1.3+2*k,a*.12,0,2*Math.PI);ctx.fill();}
-        for(let i=0;i<11;i++){const u=Math.min(1,age/(.5+.05*(i%7)));ctx.globalAlpha=1-u;ctx.fillStyle='#645b53';ctx.fillRect(pt.x+20*u*Math.cos(i*2.4),pt.y-48*u*(1-u)+5*u*Math.sin(i*2.4),3,2);}
-      }
-      ctx.restore();return;
-    }
+    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
     if(renderExhibit)return;
     ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle=chartInk.field;ctx.fill();ctx.strokeStyle=chartInk.ink;ctx.lineWidth=2.5;ctx.stroke();
   }
@@ -939,32 +933,31 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
   });
 }
-  let lastGraphPaint=-Infinity;
+  let lastReadingPaint=-Infinity;
   function updateUI() {
 
-    valTheta.textContent = `${draft.theta > 0 ? "+" : ""}${draft.theta}°`;
-    if(displayedPresetSpeed!==draft.v0){
-      for(const preset of speedPresets)preset.setAttribute('aria-pressed',String(Number(preset.value)===draft.v0));
-      displayedPresetSpeed=draft.v0;
+    const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
+    if(!state.playing || state.t===0){
+      valTheta.textContent = `${draft.theta > 0 ? "+" : ""}${draft.theta}°`;
+      if(displayedPresetSpeed!==draft.v0){
+        for(const preset of speedPresets)preset.setAttribute('aria-pressed',String(Number(preset.value)===draft.v0));
+        displayedPresetSpeed=draft.v0;
+      }
+      sceneTheta.value=draft.theta+'°';
+      sceneV0.value=draft.v0+' m/s';
+      sceneY0.value=draft.y0+' m';
+      valV0.textContent = `${draft.v0} m/s`;
+      valY0.textContent = draft.y0;
+      outH.textContent = `${p.H.toFixed(2)} m`;
+      outR.textContent = `${p.R.toFixed(2)} m`;
+      outT.textContent = `${p.T.toFixed(2)} s`;
+      outOptAngle.textContent = `${p.optDeg.toFixed(1)}°`;
+      outVx.textContent = `${p.vx.toFixed(2)} m/s`;
+      hrFormulaBox.textContent = state.theta > 0
+        ? "H = y₀ + (v₀ sin θ)² / (2g)"
+        : "H = y₀";
     }
-    sceneTheta.value=draft.theta+'°';
-    sceneV0.value=draft.v0+' m/s';
-    sceneY0.value=draft.y0+' m';
-    valV0.textContent = `${draft.v0} m/s`;
-    valY0.textContent = draft.y0;
-
-    const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
-
-    outH.textContent = `${p.H.toFixed(2)} m`;
-    outR.textContent = `${p.R.toFixed(2)} m`;
-    outT.textContent = `${p.T.toFixed(2)} s`;
-    outOptAngle.textContent = `${p.optDeg.toFixed(1)}°`;
-    outVx.textContent = `${p.vx.toFixed(2)} m/s`;
-    outVy.textContent = `${(Math.abs(p.vy0 - gravity * state.t) < 1e-9 ? 0 : p.vy0 - gravity * state.t).toFixed(2)} m/s`;
-
-    hrFormulaBox.textContent = state.theta > 0
-      ? "H = y₀ + (v₀ sin θ)² / (2g)"
-      : "H = y₀";
+    outVy.textContent = (Math.abs(p.vy0-gravity*state.t)<1e-9 ? 0 : p.vy0-gravity*state.t).toFixed(2)+' m/s';
     const ratio = p.T > 0 ? Math.min(1, state.t / p.T) : 0;
 
     sliderTime.disabled = !observedTime;
@@ -973,19 +966,15 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const curT = p.T > 0 ? Math.min(state.t, p.T) : 0;
     const cur = posAtTime(curT, p);
 
-    const now=performance.now();
-    if(!state.playing || curT===0 || now-lastGraphPaint>=(phoneView.matches?100:65)){
-      updateFlightPanels(p,curT,cur.vy);
-      drawSpeedChart(p,curT);
-      lastGraphPaint=now;
-    }
+    updateFlightPanels(p,curT,cur.vy);
+    drawSpeedChart(p,curT);
     timeLabel.textContent = `${curT.toFixed(2)} / ${p.T.toFixed(2)} s`;
     timeReading.value = curT.toFixed(2) + " s";
     xReading.value = cur.x.toFixed(1) + " m";
     yReading.value = cur.y.toFixed(1) + " m";
 
     drawTrajectory();
-    if (angleAnalysis.open) {
+    if (angleAnalysis.open && (!state.playing || state.t===0)) {
       if (state.chart === "r") drawAngleChart(rCanvas, "R");
       else drawAngleChart(hCanvas, "H");
     }
@@ -1040,7 +1029,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       return;
     }
 
-    updateUI();
+    // Draw motion at display cadence. Batch readouts, SVG and timeline updates.
+    if(ts-lastReadingPaint>=80){
+      lastReadingPaint=ts;
+      updateUI();
+    }else{
+      drawTrajectory();
+    }
     if (state.playing) {
       animFrameId = requestAnimationFrame(animate);
     }
@@ -1110,6 +1105,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       animFrameId = requestAnimationFrame(animate);
     }
     updatePlayButtons();
+    updateUI();
   }
 
   function syncAngleRange() {

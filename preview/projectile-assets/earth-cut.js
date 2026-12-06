@@ -92,7 +92,7 @@ function createEarthCut(T,scene){
   const loader=new T.TextureLoader();
   function surface(name){
     const map=loader.load('preview/projectile-assets/'+name+'.webp');
-    map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=4;
+    map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=2;
     return {value:map};
   }
   const meadow=surface('meadow'),bank=surface('bank');
@@ -104,23 +104,13 @@ function createEarthCut(T,scene){
     s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
       uniform sampler2D meadow,bank;varying vec3 soilPos;varying float soilKind;uniform float darkness;uniform vec3 ballShadow;uniform vec4 marks;
       float earthHash(vec3 p){p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
-      float soilNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-        return mix(mix(mix(earthHash(i),earthHash(i+vec3(1,0,0)),f.x),mix(earthHash(i+vec3(0,1,0)),earthHash(i+vec3(1,1,0)),f.x),f.y),
-          mix(mix(earthHash(i+vec3(0,0,1)),earthHash(i+vec3(1,0,1)),f.x),mix(earthHash(i+vec3(0,1,1)),earthHash(i+vec3(1)),f.x),f.y),f.z);}
       `).replace('#include <color_fragment>',`#include <color_fragment>
       vec3 p=soilPos;
-      float broad=soilNoise(p*1.4), crumb=soilNoise(p*12.+broad), fine=soilNoise(p*52.);
       vec2 uv=p.xz;
-      float meadowVariation=soilNoise(vec3(uv*.24,2.));
-      mat2 turn=mat2(.8,.6,-.6,.8);
-      vec4 turf=mix(texture2D(meadow,uv*.42),texture2D(meadow,turn*uv*.27+.37),smoothstep(.23,.77,meadowVariation));
-      vec3 face=abs(normalize(cross(dFdx(p),dFdy(p))));
-      vec2 cutUV=vec2(p.z+.28*p.x,p.y+.16*p.x);
-      vec4 clay=mix(texture2D(bank,cutUV*.83),texture2D(bank,uv*.64),smoothstep(.42,.83,face.y));
-      vec3 grass=pow(turf.rgb,vec3(1.83))*vec3(.60,1.16,.88)*(.83+.36*meadowVariation);
-      vec3 loam=pow(clay.rgb,vec3(1.63))*vec3(1.18,.95,.82);
-      grass*=.82+.36*turf.a;loam*=.75+.50*clay.a;
-      float worn=1.-smoothstep(3.,10.,length(uv*vec2(.85,.7))+3.*(meadowVariation-.5));
+      vec4 grain=texture2D(meadow,uv*.42);
+      vec4 clay=texture2D(bank,vec2(p.z+.28*p.x,p.y+.16*p.x)*.83);
+      float broad=grain.g,crumb=grain.r,fine=grain.a;
+      float worn=1.-smoothstep(3.,10.,length(uv*vec2(.85,.7))+3.*(broad-.5));
       float soil=smoothstep(.18,.9,soilKind)*max(worn,smoothstep(1.,1.75,soilKind));
       vec2 deck=vec2(p.z,-p.x);
       vec2 plateUV=vec2(deck.x/7.2+mod(floor(deck.y/3.6),2.)*.5,deck.y/3.6);
@@ -130,9 +120,10 @@ function createEarthCut(T,scene){
       float plate=smoothstep(.015,.015+seamAA,gap);
       float tile=earthHash(vec3(floor(plateUV),.5));
       float closeDetail=1.-smoothstep(.035,.22,length(fwidth(p.xz)));
-      float brush=soilNoise(vec3(p.x*1.8,p.z*37.,tile))*closeDetail;
-      float salt=soilNoise(vec3(uv*.42,3.))+soilNoise(vec3(uv*2.3,7.))*.22;
-      float mill=soilNoise(vec3(uv*.085,9.));
+      vec3 detail=texture2D(meadow,uv*vec2(.13,1.7)).rgb;
+      float brush=detail.g*closeDetail;
+      float salt=grain.b+detail.r*.22;
+      float mill=texture2D(bank,uv*.035).g;
       vec3 steel=mix(vec3(.048,.095,.112),vec3(.125,.186,.19),.40*mill+.30*tile+.30*broad);
       steel*=.92+.13*brush+.08*crumb;
       steel=mix(steel,vec3(.20,.235,.216),smoothstep(.82,1.02,salt)*.20);
