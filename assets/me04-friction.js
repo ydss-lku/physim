@@ -248,6 +248,22 @@
     return marks;
   }
 
+  function drawGroundBadge(text, align, y) {
+    const cjk = (text.match(/[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/g) || []).length;
+    const ascii = text.length - cjk;
+    const pillW = Math.ceil(cjk * 12.4 + ascii * 6.9 + 18);
+    const pillH = 20;
+    const rectY = y - 14;
+    const isRight = align === 'right';
+    const rectX = isRight ? 708 - pillW : 34;
+    const textX = isRight ? 700 : 43;
+    const anchor = isRight ? 'end' : 'start';
+    return `
+      <rect x="${rectX.toFixed(1)}" y="${rectY.toFixed(1)}" width="${pillW}" height="${pillH}" rx="4" fill="var(--pill-bg)" stroke="var(--rule)" stroke-width="0.8" opacity="0.92"/>
+      <text x="${textX}" y="${y}" text-anchor="${anchor}" fill="var(--muted)" font-size="11.5" font-weight="600" class="mono">${S.esc(text)}</text>
+    `;
+  }
+
   function renderBlockMode() {
     const ev = M.evaluateBlock({
       mass: state.mass,
@@ -260,18 +276,19 @@
     els.sceneTitle.innerHTML = `${S.pick('Block on Horizontal Surface', '水平面上的木塊與隔離體圖')}`;
 
     const cx = 370;
-    const groundY = 208;
+    const groundY = 192;
     const blockW = 104 + state.mass * 3;
-    const blockH = 56 + state.mass * 2;
+    const blockH = 54 + state.mass * 1.6;
     const bx = cx - blockW / 2;
     const by = groundY - blockH;
     const cy = by + blockH / 2;
+    const rX = cx - 16;
 
     const pxPerN = Math.min(2.4, 76 / Math.max(ev.weight * 0.9, Math.abs(state.appliedForce) * 0.55, 22));
-    const vertLen = Math.min(58, Math.max(32, ev.weight * pxPerN * 0.72));
+    const vertLen = Math.min(108, Math.max(blockH + 28, 76 + ev.weight * 0.34));
     const appLen = Math.abs(state.appliedForce) < 0.05 ? 0 : Math.min(138, Math.max(22, Math.abs(state.appliedForce) * pxPerN * 1.45));
     const fricLen = Math.abs(ev.friction) < 0.05 ? 0 : Math.min(138, Math.max(22, Math.abs(ev.friction) * pxPerN * 1.45));
-    const netLen = Math.abs(ev.netForce) < 0.05 ? 0 : Math.min(138, Math.max(22, Math.abs(ev.netForce) * pxPerN * 1.45));
+    const netLen = Math.abs(ev.netForce) < 0.05 ? 0 : Math.min(126, Math.max(24, Math.abs(ev.netForce) * pxPerN * 1.45));
 
     const offsetPx = wrapMod(state.x * 55, 40);
     let ticks = '';
@@ -287,32 +304,43 @@
 
     const fricStartX = cx;
     const fricEndX = fricStartX + fricDir * fricLen;
+    const wLabelLeft = fricDir > 0;
+
+    const netY = 86;
+    const netAnchorX = Math.max(cx + 88, bx + blockW + 24);
+    const netX1 = netDir > 0 ? netAnchorX : netAnchorX + netLen;
+    const netX2 = netDir > 0 ? netAnchorX + netLen : netAnchorX;
 
     const velLen = Math.abs(state.v) < 0.02 ? 0 : Math.min(90, 20 + Math.abs(state.v) * 10);
     const velDir = Math.sign(state.v);
 
     const roughnessStroke = state.surface === 'sandpaper' ? '4 2' : (state.surface === 'wood' ? '8 4' : 'none');
+    const surfaceBadgeText = S.pick(
+      `${surfaceLabel(state.surface)} · Max friction f_max = ${S.fmt(ev.fMax, 1)} N`,
+      `${surfaceLabel(state.surface)} · 最大摩擦力 f_max = ${S.fmt(ev.fMax, 1)} N`
+    );
 
     els.apparatus.innerHTML = `
       <rect x="0" y="0" width="740" height="278" fill="var(--surface)"/>
       ${drawSpeedBackdrop(state.x, state.v, groundY, cx)}
-      <rect x="24" y="${groundY}" width="692" height="44" fill="var(--panel)" stroke="none"/>
+      <rect x="24" y="${groundY}" width="692" height="78" fill="var(--panel)" stroke="none"/>
       ${drawSurfaceTexture(state.x, groundY, state.surface)}
       <line x1="24" y1="${groundY}" x2="716" y2="${groundY}" stroke="var(--ink)" stroke-width="2.4" stroke-dasharray="${roughnessStroke}"/>
       ${ticks}
-      <rect x="34" y="232" width="112" height="19" rx="4" fill="var(--pill-bg)" opacity="0.88"/>
-      <text x="42" y="246" fill="var(--muted)" font-size="12" class="mono">s = ${S.fmt(state.x, 2)} m</text>
+      ${drawGroundBadge(`s = ${S.fmt(state.x, 2)} m`, 'left', 261)}
+      ${drawGroundBadge(surfaceBadgeText, 'right', 261)}
 
       <!-- Block -->
       <rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${blockW.toFixed(1)}" height="${blockH.toFixed(1)}" rx="5"
         fill="var(--panel-alt)" stroke="var(--ink)" stroke-width="2.2"/>
-      <text x="${cx}" y="${cy + 5}" text-anchor="middle" fill="var(--ink)" font-size="15" font-weight="700" class="mono">${state.mass.toFixed(1)} kg</text>
+      <text x="${(bx + blockW - 8).toFixed(1)}" y="${(by + 17).toFixed(1)}" text-anchor="end" fill="var(--ink)" font-size="13" font-weight="700" class="mono">${state.mass.toFixed(1)} kg</text>
+      <circle cx="${cx}" cy="${cy.toFixed(1)}" r="3.5" fill="var(--vec-weight)"/>
 
       <!-- Spring pull hook indicator -->
-      ${appLen > 0 ? `<circle cx="${appStartX.toFixed(1)}" cy="${(cy - 6).toFixed(1)}" r="4" fill="var(--vec-applied)"/>` : ''}
+      ${appLen > 0 ? `<circle cx="${appStartX.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="var(--vec-applied)"/>` : ''}
 
-      <!-- Normal Reaction R (anchored at top face so block interior stays unobstructed) -->
-      ${S.svgArrow(cx, by, cx, by - vertLen, {
+      <!-- Normal Reaction R (starts from block bottom, shifted slightly left to avoid overlapping W) -->
+      ${S.svgArrow(rX, groundY, rX, groundY - vertLen, {
         color: 'var(--vec-normal)',
         label: `R = ${S.fmt(ev.normal, 1)} N`,
         labelDx: -10,
@@ -320,17 +348,17 @@
         labelAnchor: 'end',
       })}
 
-      <!-- Weight W (anchored at bottom face so block interior stays unobstructed) -->
-      ${S.svgArrow(cx, groundY, cx, groundY + vertLen, {
+      <!-- Weight W (starts from centre of mass) -->
+      ${S.svgArrow(cx, cy, cx, cy + vertLen, {
         color: 'var(--vec-weight)',
         label: `W = ${S.fmt(ev.weight, 1)} N`,
-        labelDx: 10,
-        labelDy: -4,
-        labelAnchor: 'start',
+        labelX: cx + (wLabelLeft ? -10 : 10),
+        labelY: Math.min(234, cy + vertLen - 4),
+        labelAnchor: wLabelLeft ? 'end' : 'start',
       })}
 
       <!-- Applied force F -->
-      ${appLen > 0 ? S.svgArrow(appStartX, cy - 6, appEndX, cy - 6, {
+      ${appLen > 0 ? S.svgArrow(appStartX, cy, appEndX, cy, {
         color: 'var(--vec-applied)',
         label: `F = ${S.fmt(Math.abs(state.appliedForce), 1)} N`,
         labelDx: appDir * 6,
@@ -339,7 +367,7 @@
       }) : ''}
 
       <!-- Friction f along contact -->
-      ${fricLen > 0 ? S.svgArrow(fricStartX, groundY - 3, fricEndX, groundY - 3, {
+      ${fricLen > 0 ? S.svgArrow(fricStartX, groundY - 2, fricEndX, groundY - 2, {
         color: 'var(--vec-friction)',
         label: `f = ${S.fmt(Math.abs(ev.friction), 1)} N`,
         labelDx: fricDir * 6,
@@ -347,14 +375,14 @@
         labelAnchor: fricDir > 0 ? 'start' : 'end',
       }) : ''}
 
-      <!-- Net force F_net above block -->
-      ${state.showNet && netLen > 0 ? S.svgArrow(cx, by - 28, cx + netDir * netLen, by - 28, {
+      <!-- Net force F_net drawn outside block to the right -->
+      ${state.showNet && netLen > 0 ? S.svgArrow(netX1, netY, netX2, netY, {
         color: 'var(--vec-net)',
         dashed: true,
         label: `F_net = ${S.signed(ev.netForce, 1)} N`,
-        labelDx: netDir * 6,
-        labelDy: -10,
-        labelAnchor: netDir > 0 ? 'start' : 'end',
+        labelX: Math.max(netAnchorX + 54, netAnchorX + netLen / 2),
+        labelY: netY - 12,
+        labelAnchor: 'middle',
       }) : ''}
 
       <!-- Velocity badge above -->
@@ -371,7 +399,6 @@
     els.readoutStrip.innerHTML = [
       [S.pick('Applied F', '外加力 F'), `${S.signed(state.appliedForce, 1)} N`, ''],
       [S.pick('Friction f', '摩擦力 f'), `${S.signed(ev.friction, 1)} N`, moving ? S.pick('Sliding (f = f_max)', '滑動中（f = f_max）') : S.pick('At rest', '靜止')],
-      [S.pick('Max friction f_max', '最大摩擦力 f_max'), `${S.fmt(ev.fMax, 1)} N`, surfaceLabel(state.surface)],
       [S.pick('Net Force F_net', '淨力 F_net'), `${S.signed(ev.netForce, 1)} N`, ''],
       [S.pick('Acceleration a', '加速度 a'), `${S.signed(ev.acc, 2)} m s⁻²`, ''],
       [S.pick('Velocity v', '速度 v'), `${S.signed(state.v, 2)} m s⁻¹`, ''],
@@ -490,16 +517,17 @@
     });
     els.sceneTitle.innerHTML = S.pick('Box Riding on an Accelerating Tray', '加速托盤上的木塊（摩擦力提供加速）');
 
-    const groundY = 218;
+    const groundY = 204;
     const trayW = 340;
     const trayCx = 370;
     const relShift = Math.max(-130, Math.min(130, (state.boxX - state.trayX) * 55));
     const boxW = 86 + state.boxMass * 2.5;
-    const boxH = 54 + state.boxMass * 1.5;
+    const boxH = 50 + state.boxMass * 1.5;
     const boxCx = trayCx + relShift;
     const trayTop = groundY - 26;
     const boxBy = trayTop - boxH;
     const boxCy = boxBy + boxH / 2;
+    const boxRX = boxCx - 14;
 
     const offsetPx = wrapMod(state.trayX * 55, 40);
     let ticks = '';
@@ -507,25 +535,30 @@
       ticks += `<line x1="${tx.toFixed(1)}" y1="${groundY}" x2="${(tx - 10).toFixed(1)}" y2="${groundY + 12}" stroke="var(--rule)" stroke-width="1.5"/>`;
     }
 
-    const pxPerN = Math.min(2.8, 70 / Math.max(info.weight, 18));
-    const vertLen = Math.min(72, Math.max(36, info.weight * pxPerN * 0.85));
+    const vertLen = Math.min(96, Math.max(boxH + 26, 70 + info.weight * 0.34));
     const fricLen = Math.abs(info.friction) < 0.05 ? 0 : Math.min(120, Math.max(22, Math.abs(info.friction) * 2.4));
     const fDir = Math.sign(info.friction);
     const aTrayLen = Math.abs(state.trayAcc) < 0.05 ? 0 : Math.min(95, 18 + Math.abs(state.trayAcc) * 10);
     const tDir = Math.sign(state.trayAcc);
+    const wLabelLeft = fDir > 0 || boxCx > 460;
+    const surfaceBadgeText = S.pick(
+      `${surfaceLabel(state.surface)} · Max friction f_max = ${S.fmt(info.fMax, 1)} N`,
+      `${surfaceLabel(state.surface)} · 最大摩擦力 f_max = ${S.fmt(info.fMax, 1)} N`
+    );
 
     els.apparatus.innerHTML = `
       <rect x="0" y="0" width="740" height="278" fill="var(--surface)"/>
       ${drawSpeedBackdrop(state.trayX, state.trayV, groundY, trayCx)}
-      <rect x="24" y="${groundY}" width="692" height="36" fill="var(--panel)"/>
+      <rect x="24" y="${groundY}" width="692" height="66" fill="var(--panel)"/>
       <line x1="24" y1="${groundY}" x2="716" y2="${groundY}" stroke="var(--ink)" stroke-width="2.2"/>
       ${ticks}
+      ${drawGroundBadge(surfaceBadgeText, 'right', 261)}
 
       <!-- Wheeled tray -->
       <rect x="${trayCx - trayW / 2}" y="${trayTop}" width="${trayW}" height="18" rx="4" fill="var(--panel-alt)" stroke="var(--ink)" stroke-width="2"/>
-      <circle cx="${trayCx - 110}" cy="${groundY - 4}" r="6" fill="var(--muted)"/>
-      <circle cx="${trayCx + 110}" cy="${groundY - 4}" r="6" fill="var(--muted)"/>
-      ${aTrayLen > 0 ? S.svgArrow(trayCx, groundY + 24, trayCx + tDir * aTrayLen, groundY + 24, {
+      <circle cx="${trayCx - 110}" cy="${groundY - 4}" r="5" fill="var(--muted)"/>
+      <circle cx="${trayCx + 110}" cy="${groundY - 4}" r="5" fill="var(--muted)"/>
+      ${aTrayLen > 0 ? S.svgArrow(trayCx, 30, trayCx + tDir * aTrayLen, 30, {
         color: 'var(--vec-acc)',
         dashed: true,
         label: `a_tray = ${S.signed(state.trayAcc, 1)} m/s²`,
@@ -537,27 +570,28 @@
       <!-- Box on tray -->
       <rect x="${(boxCx - boxW / 2).toFixed(1)}" y="${boxBy.toFixed(1)}" width="${boxW.toFixed(1)}" height="${boxH.toFixed(1)}" rx="5"
         fill="var(--panel)" stroke="var(--accent)" stroke-width="2.2"/>
-      <text x="${boxCx.toFixed(1)}" y="${(boxCy + 5).toFixed(1)}" text-anchor="middle" fill="var(--ink)" font-size="14" font-weight="700" class="mono">${state.boxMass.toFixed(1)} kg</text>
+      <text x="${(boxCx + boxW / 2 - 7).toFixed(1)}" y="${(boxBy + 16).toFixed(1)}" text-anchor="end" fill="var(--ink)" font-size="12.5" font-weight="700" class="mono">${state.boxMass.toFixed(1)} kg</text>
+      <circle cx="${boxCx.toFixed(1)}" cy="${boxCy.toFixed(1)}" r="3.5" fill="var(--vec-weight)"/>
 
-      ${S.svgArrow(boxCx, boxBy, boxCx, boxBy - Math.min(54, vertLen), {
+      ${S.svgArrow(boxRX, trayTop, boxRX, trayTop - vertLen, {
         color: 'var(--vec-normal)',
         label: `R = ${S.fmt(info.normal, 1)} N`,
         labelDx: -10,
         labelDy: 12,
         labelAnchor: 'end',
       })}
-      ${S.svgArrow(boxCx, trayTop, boxCx, trayTop + Math.min(54, vertLen), {
+      ${S.svgArrow(boxCx, boxCy, boxCx, boxCy + vertLen, {
         color: 'var(--vec-weight)',
         label: `W = ${S.fmt(info.weight, 1)} N`,
-        labelDx: 10,
-        labelDy: -4,
-        labelAnchor: 'start',
+        labelX: boxCx + (wLabelLeft ? -10 : 10),
+        labelY: Math.min(234, boxCy + vertLen - 4),
+        labelAnchor: wLabelLeft ? 'end' : 'start',
       })}
       ${fricLen > 0 ? S.svgArrow(boxCx, trayTop - 3, boxCx + fDir * fricLen, trayTop - 3, {
         color: 'var(--vec-friction)',
         label: `f = ${S.fmt(Math.abs(info.friction), 1)} N`,
         labelDx: fDir * 8,
-        labelDy: -14,
+        labelDy: -12,
         labelAnchor: fDir > 0 ? 'start' : 'end',
       }) : ''}
     `;
@@ -565,7 +599,7 @@
     els.readoutStrip.innerHTML = [
       [S.pick('Tray acc a_tray', '托盤加速度'), `${S.signed(state.trayAcc, 2)} m s⁻²`, ''],
       [S.pick('Box acc a_box', '木塊加速度'), `${S.signed(info.boxAcc, 2)} m s⁻²`, info.slipping ? S.pick('Slipping', '相對滑動') : S.pick('No slip', '無滑動')],
-      [S.pick('Friction on box', '木塊所受摩擦力'), `${S.signed(info.friction, 1)} N`, `f_max = ${S.fmt(info.fMax, 1)} N`],
+      [S.pick('Friction on box', '木塊所受摩擦力'), `${S.signed(info.friction, 1)} N`, Math.abs(info.friction) > 0.05 ? S.pick('Drives box', '推動木塊') : ''],
       [S.pick('Max no-slip a', '不打滑最大加速度'), `${S.fmt(info.aMax, 2)} m s⁻²`, 'f_max / m'],
     ].map(([lbl, val, sub]) => `
       <div class="kpi">
