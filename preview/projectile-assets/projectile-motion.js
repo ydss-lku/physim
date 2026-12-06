@@ -120,7 +120,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const phoneView=matchMedia("(max-width: 640px), (max-height: 520px) and (pointer: coarse)");
   function setupCanvas(canvas) {
     const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1,document.documentElement.classList.contains("economy-render")?1:phoneView.matches?1.5:2);
+    const dpr=Math.min(window.devicePixelRatio||1,1.5);
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
     if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -228,21 +228,70 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
 
   // ====== 1. 繪製即時拋射軌跡圖 ======
-  let renderExhibit;
-  try { renderExhibit=createProjectileExhibit(document.getElementById('exhibitCanvas')); }
-  catch(error) { console.warn('Using the 2D flight view',error); }
-  if(renderExhibit){
-    const colors=renderExhibit.cueColors;
-    sceneTheta.parentElement.style.color=colors.theta;
-    sceneV0.parentElement.style.color=colors.v0;
-    sceneY0.parentElement.style.color=colors.y0;
-  }
-  const view={launchFrame:null,active:false,yaw:0,pitch:0,zoom:1};
-  const fingers=new Map();
-  let canOrbit=false;
-  function resetView(){
-    Object.assign(view,{active:false,yaw:0,pitch:0,zoom:1});
-    fingers.clear();
+
+  const fineSettings=document.querySelector('.fine-settings');
+  document.querySelector('.transport').after(fineSettings);
+  fineSettings.open=true;
+  const link=document.querySelector('.full-view');
+  const fullURL=new URL('projectile-motion.html',document.baseURI);
+  fullURL.search=location.search;
+  link.href=fullURL;
+  let handle,sideDrag;
+  const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  function paintSide(ctx,w,h,scale,start,floor,p,pos){
+    const base=floor+7;
+    ctx.save();
+
+    ctx.fillStyle='#142d38';
+    ctx.fillRect(0,base,w,h-base);
+    ctx.fillStyle='#77dacc';
+    ctx.fillRect(0,base,w,2);
+    const stride=Math.max(10,Math.ceil(40/(scale*10))*10);
+    ctx.font='bold 11px system-ui';
+    ctx.textAlign='center';
+    for(let m=0;m<=pos.x+1e-6;m+=stride){
+      const x=start+m*scale;
+      ctx.fillRect(x,base,1,6);
+      ctx.fillText(m+' m',x,base+19);
+    }
+    const editing=!state.playing && (!launched || state.t>=p.T);
+    const setting=editing?draft:state;
+    const y=floor-setting.y0*scale;
+    const angle=setting.theta*Math.PI/180;
+    const reach=34+setting.v0*1.3;
+    const tip={x:start+reach*Math.cos(angle),y:Math.min(floor+12,y-reach*Math.sin(angle))};
+    handle=editing?{x:start,y,tip,scale}:null;
+    ctx.fillStyle='#334e5a';
+    ctx.fillRect(start-12,y+7,24,base-y-7);
+    ctx.fillStyle='#f7bd50';
+    ctx.fillRect(start-17,y+7,34,3);
+    if(editing){
+      ctx.strokeStyle='#edb1ff';
+      ctx.lineWidth=3;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(start,y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
+      ctx.fillStyle='#edb1ff';
+      ctx.beginPath();ctx.arc(tip.x,tip.y,7,0,2*Math.PI);ctx.fill();
+      ctx.font='bold 18px system-ui';ctx.fillText('↕',start-25,y+6);
+      ctx.font='bold 12px system-ui';
+      ctx.fillStyle='#fff';
+      ctx.textAlign='left';
+      ctx.fillText('v₀',tip.x+10,tip.y+4);
+    }
+    if(!launched || state.t>0){
+      ctx.fillStyle='#ffd468';ctx.beginPath();ctx.arc(start,y,6,0,2*Math.PI);ctx.fill();
+    }
+    if(impactStart!==null && state.t>=p.T){
+      const u=clamp((performance.now()-impactStart)/650,0,1);
+      const x=start+pos.x*scale;
+      ctx.globalAlpha=1-u;
+      for(let i=0;i<16;i++){
+        ctx.fillStyle=i%2?'#ffd977':'#c8bfa9';
+        ctx.beginPath();
+        ctx.arc(x+Math.cos(i*2.4)*33*u,base-(12+i%5*6)*4*u*(1-u),1+i%3,0,2*Math.PI);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
   }
   const ballInset=document.getElementById('ballInset');
   const insetCanvas=document.getElementById('insetCanvas');
@@ -250,7 +299,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   if(phoneView.matches){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
   insetToggle.addEventListener('click',()=>{
     ballInset.hidden=!ballInset.hidden;
-    if(phoneView.matches && !ballInset.hidden && renderExhibit)renderExhibit.stationOpen=false;
+
     insetToggle.setAttribute('aria-pressed',String(!ballInset.hidden));
     updateUI();
   });
@@ -370,59 +419,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function changeSetting(source,value){
     source.value=String(value);source.dispatchEvent(new Event('input',{bubbles:true}));
   }
-  const stationSurface=document.getElementById('rigInsetCanvas'),stationLaunch=document.getElementById('rigInsetLaunch');
-  const stationValue=document.getElementById('rigInsetValue');
-  let stationDrag=null,stationHover=null;
-  let modelDrag=null,hoverCue=null;
-  const angleValue=document.createElement('output');
-  angleValue.className='rig-angle-value';angleValue.hidden=true;
-  trajCanvas.parentElement.append(angleValue);
-  let arcPoints=[];
-  function editTarget(event,station=false){
-    const {muzzle,speedTip:end,liftBadge,onArc}=renderExhibit.controlAnchor(station);
-    const rect=(station?stationSurface:trajCanvas).getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
-    if(Math.hypot(x-liftBadge.x,y-liftBadge.y)<16)return 'y0';
-
-    const dx=end.x-muzzle.x,dy=end.y-muzzle.y;
-    const t=Math.max(.15,Math.min(1,((x-muzzle.x)*dx+(y-muzzle.y)*dy)/(dx*dx+dy*dy||1)));
-    if(Math.hypot(x-muzzle.x-t*dx,y-muzzle.y-t*dy)<10)return 'v0';
-    if((station?renderExhibit.angleGuidePoints(onArc):arcPoints).some(p=>Math.hypot(x-p.x,y-p.y)<9))return 'theta';
-    return renderExhibit.pickControl(event.clientX,event.clientY,station);
-  }
-  function placeRigHints(w,h){
-    angleValue.hidden=true;
-    if(state.playing)hoverCue=null;
-    if(!renderExhibit || state.playing)return;
-    const {muzzle,pivot,onArc,liftBadge,speedTip}=renderExhibit.controlAnchor();
-    arcPoints=renderExhibit.angleGuidePoints(onArc);
-    const tick=arcPoints[arcPoints.length-1],focused=modelDrag?.key ?? hoverCue;
-    if(focused)angleValue.style.color=renderExhibit.cueColors[focused];
-    if(focused==='theta'){
-      angleValue.hidden=false;angleValue.textContent=draft.theta+'°';
-      const dx=tick.x-pivot.x,dy=tick.y-pivot.y,len=Math.hypot(dx,dy)||1;
-      angleValue.style.left=Math.max(2,Math.min(w-angleValue.offsetWidth-2,tick.x+dx/len*15-angleValue.offsetWidth/2))+'px';
-      angleValue.style.top=Math.max(2,Math.min(h-angleValue.offsetHeight-2,tick.y+dy/len*15-angleValue.offsetHeight/2))+'px';
-    }
-    if(focused==='y0'){
-      angleValue.textContent='y₀ = '+draft.y0+' m';
-      angleValue.hidden=false;
-      angleValue.style.left=Math.max(2,Math.min(w-angleValue.offsetWidth-2,liftBadge.x-angleValue.offsetWidth/2))+'px';
-      angleValue.style.top=Math.max(2,Math.min(h-angleValue.offsetHeight-2,liftBadge.y-angleValue.offsetHeight-15))+'px';
-    }
-    if(focused==='v0'){
-      angleValue.hidden=false;angleValue.textContent='v₀ = '+draft.v0+' m/s';
-      const width=angleValue.offsetWidth,height=angleValue.offsetHeight;
-      const dx=speedTip.x-muzzle.x,dy=speedTip.y-muzzle.y;
-      const length=Math.hypot(dx,dy)||1;
-      // Dock the nearest edge of the readout just beyond the projected arrowhead.
-      const gap=4;
-      const reach=gap+Math.min(width*length/(2*Math.abs(dx)||1e-6),height*length/(2*Math.abs(dy)||1e-6));
-      const left=speedTip.x+dx/length*reach-width/2;
-      const top=speedTip.y+dy/length*reach-height/2;
-      angleValue.style.left=Math.max(2,Math.min(w-width-2,left))+'px';
-      angleValue.style.top=Math.max(2,Math.min(h-height-2,top))+'px';
-    }
-  }
   const previewLabel=document.createElement('output');
   previewLabel.className='launch-preview';previewLabel.hidden=true;
   trajCanvas.parentElement.append(previewLabel);
@@ -478,7 +474,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     if(landingRange.textContent!==reading)landingRange.textContent=reading;
     const width=landingRange.offsetWidth,height=landingRange.offsetHeight;
     const insetBounds=ballInset.hidden?null:ballInset.getBoundingClientRect();
-    const key=[w,h,end.x,end.y,model.R,model.T,width,height,view.yaw,view.pitch,view.zoom,insetBounds?.width,insetBounds?.height].join('/');
+    const key=[w,h,end.x,end.y,model.R,model.T,width,height,insetBounds?.width,insetBounds?.height].join('/');
     if(key===rangeLayoutKey)return;
     rangeLayoutKey=key;
     const curve=[];
@@ -490,6 +486,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     for(const [dx,dy] of [[12,15],[-width-12,15],[12,-height-13],[-width-12,-height-13],[12,-height/2],[-width-12,-height/2]]){
       const x=Math.max(3,Math.min(w-width-3,end.x+dx)),y=Math.max(3,Math.min(h-height-3,end.y+dy));
       const clearance=Math.min(...curve.map(q=>Math.hypot(Math.max(x-q.x,0,q.x-x-width),Math.max(y-q.y,0,q.y-y-height))));
+      if(y+height>h-30)continue;
       const underInset=!ballInset.hidden && x<ballInset.offsetLeft+ballInset.offsetWidth && x+width>ballInset.offsetLeft && y<ballInset.offsetTop+ballInset.offsetHeight && y+height>ballInset.offsetTop;
       const score=Math.min(20,clearance)-(underInset?100:0);
       if(score>best){best=score;landingRange.style.left=x+'px';landingRange.style.top=y+'px';}
@@ -502,71 +499,28 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
   function beginImpact(){
     clearImpact();
-    if(!renderExhibit)return;
     impactStart=performance.now();
-    let previousImpactTime=impactStart;
+
     function fade(now){
-      renderExhibit.observeFrame(now-previousImpactTime);previousImpactTime=now;
-      if(now-impactStart>=renderExhibit.impactDurationMs){impactFrame=0;drawTrajectory();return;}
+
+      if(now-impactStart>=650){impactFrame=0;drawTrajectory();return;}
       drawTrajectory();impactFrame=requestAnimationFrame(fade);
     }
     impactFrame=requestAnimationFrame(fade);
-  }
-  let cueTimer=0,cueStart=0;
-  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  function paintCues(){
-    const phase=(performance.now()-cueStart)*2*Math.PI/1500;
-    const opacity=reducedMotion.matches?1:.85+.15*Math.cos(phase);
-    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame);
-  }
-  function syncCues(enabled){
-
-    if(enabled && !cueTimer){
-      cueStart=performance.now();
-      paintCues();
-      cueTimer=setInterval(()=>{if(!document.hidden)paintCues();},phoneView.matches?150:50);
-    }else if(!enabled && cueTimer){
-      clearInterval(cueTimer);cueTimer=0;
-      renderExhibit.setCueOpacity(1);
-    }
   }
   let lastInsetPaint=-Infinity;
   function drawTrajectory() {
     const {ctx,w,h} = setupCanvas(trajCanvas);
     const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
     const reference = angleAnalysis.open && state.showCompare ? calcPhysics(45,state.v0,state.y0,gravity) : null;
-    canOrbit=Boolean(renderExhibit && launched && p.T>0 && state.t>=p.T && !state.playing);
-    trajCanvas.classList.toggle('can-orbit',canOrbit);
-    if(!canOrbit && (view.active || fingers.size))resetView();
     const pos=posAtTime(state.t,p);
-    const ready=!launched && !!renderExhibit;
-    const hull=renderExhibit?.cannonBounds(state.theta) || {left:-3.8,right:1,bottom:-2.7,top:1};
-    const maxSpeed=Math.hypot(p.vx,p.vy0-gravity*p.T) || 1;
-    // Fit the projected model and the current ball.
-    // The two axes share one scale; the viewport aspect ratio sets the limiting axis.
-    function frameAt(scale){
-      const radius=Math.max(5,.27*scale);
-      const bx=pos.x*scale, by=pos.y*scale, origin=state.y0*scale;
-      return {
-        left:Math.min(hull.left*scale,bx-radius),
-        right:Math.max(hull.right*scale,bx+radius),
-        bottom:Math.min(origin+hull.bottom*scale,by-radius),
-        top:Math.max(origin+hull.top*scale,by+radius)
-      };
-    }
-    let low=0,high=Math.max(w,h)*2;
-    for(let i=0;i<24;i++){
-      const mid=(low+high)/2, box=frameAt(mid);
-      const fitsSubjects=box.right-box.left<=w-18 && box.top-box.bottom<=h-18;
-      const fitsGroundMargin=ready || box.bottom>=-h*.22;
-      if(fitsSubjects && fitsGroundMargin)low=mid;
-      else high=mid;
-    }
-    const scale=low, box=frameAt(scale);
-    const start=(w-box.right-box.left)/2;
-    // Keep the lowest visible subject just inside the frame. In wide shots this
-    // leaves the spare height above the field, instead of exposing the cutaway.
-    const floor=h-9+box.bottom;
+
+    const maxSpeed=Math.hypot(p.vx,p.vy0-gravity*p.T)||1;
+    const start=48,floor=h-38;
+    const topMargin=Math.max(54,48+Math.sin(draft.theta*Math.PI/180)*(34+draft.v0*1.3));
+    const maxHeight=launched?Math.max(p.H,draft.y0,reference?.H||0):40;
+    const scale=Math.min((w-start-22)/Math.max(launched?p.R:0,reference?.R||0,12),
+      (floor-topMargin)/Math.max(12,maxHeight));
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
     const frameTime=performance.now();
@@ -577,8 +531,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const preview=draft.theta!==state.theta || draft.v0!==state.v0 || draft.y0!==state.y0 ? draft : null;
     previewLabel.hidden=!preview;
     if(preview)previewLabel.textContent=labLanguage.pick("Preview","預覽");
-    const project=renderExhibit?renderExhibit({editable:!state.playing,editSpeed:draft.v0,ready,preview,impactAge:impactStart===null?-1:(performance.now()-impactStart)/1000,w,h,start,muzzleY:toPxY(state.y0),x:toPxX(pos.x),y:toPxY(pos.y),theta:state.theta,size:scale,view,flight:{...p,time:state.t,y0:state.y0,g:gravity}}):
-      (x,y)=>({x:toPxX(x),y:toPxY(y)});
+    const project=(x,y)=>({x:toPxX(x),y:toPxY(y)});
     hideProbe();
     trajectoryView = {p,project};
     if(inset){
@@ -589,49 +542,22 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       ballInset.classList.toggle('is-over-ball',launched && overlaps);
     }
     placeRange(p,project,w,h);
-    stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
-    if(!canOrbit)stationHover=null;
-    if(!state.playing || state.t===0){
-      updateStationValue();
-      placeRigHints(w,h);
-    }
-    syncCues(Boolean(renderExhibit && (!launched || canOrbit)));
     ctx.clearRect(0,0,w,h);
-    const styles = getComputedStyle(document.querySelector(".shell"));
-    const colors = ["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
+
     ctx.fillStyle=chartInk.grid;
     function path(model,end,color,dash,startTime=0,width=2,outline=false){
       ctx.beginPath();
-      for(let i=0;i<=80;i++){
-        const pos=posAtTime(startTime+(end-startTime)*i/80,model);
-        const pt=project(pos.x,pos.y);
-        if(i===0)ctx.moveTo(pt.x,pt.y);else ctx.lineTo(pt.x,pt.y);
-      }
+      // Constant acceleration gives an exact quadratic in screen space.
+      const first=posAtTime(startTime,model),last=posAtTime(end,model);
+      const a=project(first.x,first.y),b=project(last.x,last.y);
+      const half=(end-startTime)/2;
+      ctx.moveTo(a.x,a.y);
+      ctx.quadraticCurveTo(a.x+model.vx*scale*half,a.y-first.vy*scale*half,b.x,b.y);
       ctx.save();ctx.lineCap="round";ctx.lineJoin="round";ctx.setLineDash(dash);
       if(outline){ctx.strokeStyle=chartInk.field;ctx.lineWidth=width+2;ctx.stroke();}
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.restore();
     }
-    // The tilting launch rail ends at the ball centre at release.
-    if(!renderExhibit){ctx.save();
-    ctx.translate(start,toPxY(state.y0));
-    ctx.fillStyle=chartInk.muted;
-    ctx.fillRect(-17,8,20,4);
-    ctx.fillRect(-10,4,4,7);
-    ctx.rotate(-state.theta*Math.PI/180);
-    ctx.strokeStyle=chartInk.muted;
-    ctx.lineWidth=3;
-    ctx.beginPath();ctx.moveTo(-27,5);ctx.lineTo(2,5);ctx.stroke();
-    for(let n=0;n<2;n++){
-      ctx.beginPath();ctx.arc(-20+n*10,0,4,0,2*Math.PI);ctx.stroke();
-    }
-    ctx.restore();}
-    if(preview && !renderExhibit){
-      const a=preview.theta*Math.PI/180,len=preview.v0*.16*scale;
-      ctx.save();ctx.translate(start,toPxY(preview.y0));ctx.rotate(-a);
-      ctx.globalAlpha=.65;ctx.strokeStyle=ctx.fillStyle='#54cfc6';ctx.lineWidth=3;
-      ctx.beginPath();ctx.moveTo(-scale*1.86,0);ctx.lineTo(len,0);ctx.stroke();
-      ctx.beginPath();ctx.moveTo(len,0);ctx.lineTo(len-7,-4);ctx.lineTo(len-7,4);ctx.fill();ctx.restore();
-    }
+    paintSide(ctx,w,h,scale,start,floor,p,pos);
     if(reference && launched)path(reference,Math.min(state.t,reference.T),chartInk.guide,[6,5]);
 
     path(p,state.t,chartInk.trace,[],0,1.8,true);
@@ -644,17 +570,22 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       }
       ctx.restore();
     }
-    const fieldRadius=renderExhibit?Math.max(4,.235*scale):6;
+
+    const fieldRadius=6;
     if(launched && state.t>0 && state.t<p.T){
       drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
     }
-    renderExhibit?.clearSpeedSilhouette(ctx,w,h);
+
     const x=toPxX(pos.x), y=toPxY(pos.y);
     // A common speed scale makes all three vectors comparable throughout the flight.
 
-    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
-    if(renderExhibit)return;
-    ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle=chartInk.field;ctx.fill();ctx.strokeStyle=chartInk.ink;ctx.lineWidth=2.5;ctx.stroke();
+    if(inset){
+      const styles=getComputedStyle(document.querySelector(".shell"));
+      const colors=["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
+      drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
+    }
+    if(!launched)return;
+    ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#ffce50";ctx.fill();ctx.strokeStyle="#142531";ctx.lineWidth=2;ctx.stroke();
   }
 
   function drawAngleChart(canvas, type) {
@@ -845,6 +776,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     updatePlayButtons();
     updateUI();
   });
+  let chartsVisible=true;
+  const chartObserver=new IntersectionObserver(([entry])=>{chartsVisible=entry.isIntersecting});
+  chartObserver.observe(document.querySelector('.flight-charts'));
   const speedChart=document.querySelector('.speed-chart');
   let tickLayout='';
   const resetTickLayout=()=>{tickLayout=''};
@@ -902,6 +836,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   if(!flightPhase) return;
   const stage = !launched ? ["Ready to launch","準備發射"] : !p.T ? ['No flight','沒有飛行階段'] : !t ? ['Launch','發射一刻'] : t>=p.T ? ['At impact','觸地一刻'] : Math.abs(vy)<1e-8 ? ['Highest point','最高點'] : vy>0 ? ['Rising','上升中'] : ['Falling','下降中'];
   flightPhase.textContent=labLanguage.pick(...stage);
+  if(!chartsVisible && state.playing)return;
   const limit=Math.max(5,5*Math.ceil(Math.max(p.vx,Math.abs(p.vy0),Math.abs(p.vy0-gravity*p.T))/5));
   const x=49+278*(p.T?t/p.T:0);
   const level=value=>56-40*value/limit;
@@ -967,7 +902,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const cur = posAtTime(curT, p);
 
     updateFlightPanels(p,curT,cur.vy);
-    drawSpeedChart(p,curT);
+    if(chartsVisible || !state.playing)drawSpeedChart(p,curT);
     timeLabel.textContent = `${curT.toFixed(2)} / ${p.T.toFixed(2)} s`;
     timeReading.value = curT.toFixed(2) + " s";
     xReading.value = cur.x.toFixed(1) + " m";
@@ -991,6 +926,14 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     lastTimestamp = null;
   }
 
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden && state.playing){
+      state.playing=false;
+      stopAnimationLoop();
+      updatePlayButtons();
+      updateUI();
+    }
+  });
   function animate(ts) {
     if (!state.playing) {
       stopAnimationLoop();
@@ -1006,9 +949,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
     const rawDt = (ts - lastTimestamp) / 1000;
     lastTimestamp = ts;
-    renderExhibit?.observeFrame(rawDt*1000);
-    // 限制單幀最大時間增量為 0.05s，防止分頁切換或瞬時延遲造成快轉至中途
-    const dt = Math.min(0.05, Math.max(0, rawDt)) * state.speedFactor;
+
+    // Keep foreground playback on the simulation clock, even after a delayed frame.
+    const dt = Math.max(0,rawDt) * state.speedFactor;
 
     const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
     state.t += dt;
@@ -1075,8 +1018,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function togglePauseResume() {
     const firing=needsLaunch() || (!state.playing && state.t >= calcPhysics(state.theta,state.v0,state.y0,gravity).T);
     if (firing) {
-      view.launchFrame=launched && renderExhibit ? renderExhibit.cameraFrame() : null;
-      resetView();
+
       clearImpact();
       stopAnimationLoop();
       Object.assign(state,draft);
@@ -1164,7 +1106,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
   btnLaunch.addEventListener("click", togglePauseResume);
 
-
   btnSlow.addEventListener("click", () => {
     state.speedFactor = state.speedFactor === 1.0 ? 0.5 : 1.0;
     btnSlow.textContent = state.speedFactor === 1.0 ? "1×" : "½×";
@@ -1194,101 +1135,19 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     updatePlayButtons();
     updateUI();
   }
-  let zoomFrame=0;
-  function zoomView(factor){
-    const next=Math.min(6,Math.max(.35,view.zoom*factor));
-    if(next===view.zoom)return;
-    view.active=true;
-    view.zoom=next;
-    if(!zoomFrame)zoomFrame=requestAnimationFrame(()=>{
-      zoomFrame=0;
-      updateUI();
-    });
-  }
-  function pinchDistance(){
-    const [a,b]=fingers.values();
-    return Math.hypot(a.x-b.x,a.y-b.y);
-  }
-  trajCanvas.addEventListener("wheel",event=>{
-    if(!canOrbit)return;
-    event.preventDefault();
-    // Precision trackpads deliver a stream of fractional wheel deltas.
-    const unit=event.deltaMode===1?16:event.deltaMode===2?trajCanvas.clientHeight:1;
-    const pixels=event.deltaY*unit;
-    const gain=event.ctrlKey?.004:.0013;
-    const change=Math.max(-.10,Math.min(.10,-pixels*gain));
-    zoomView(Math.exp(change));
-  },{passive:false});
-  function adjustFromPointer(drag,event){
-      const {key,coords,start,value}=drag,pt=coords(event.clientX,event.clientY);
-      if(pt){
-        if(key==='v0'){
-          const angle=draft.theta*Math.PI/180;
-          const along=(pt.horizontal-start.horizontal)*Math.cos(angle)+(pt.height-start.height)*Math.sin(angle);
-          changeSetting(sliderV0,Math.round(value+along/.16));
-          return;
-        }
-        const delta=key==='y0'?pt.height-start.height:((pt.angle-start.angle+540)%360)-180;
-        changeSetting(key==='y0'?sliderY0:sliderTheta,Math.round(value+delta));
-      }
-  }
-  function updateStationValue(){
-    const key=stationDrag?.key ?? stationHover;
-    stationValue.textContent=key?({theta:'θ '+draft.theta+'°',y0:'y₀ '+draft.y0+' m',v0:'v₀ '+draft.v0+' m/s'})[key]:'';
-    if(key)stationValue.style.color=renderExhibit.cueColors[key];
-  }
-  stationSurface.addEventListener('pointerdown',event=>{
-    if((launched && !canOrbit) || !event.isPrimary || event.button!==0)return;
-    const key=editTarget(event,true);
-    if(!key)return;
-    const coords=renderExhibit.dragCoordinates(true),start=coords(event.clientX,event.clientY);
-    if(!start)return;
-    stationDrag={id:event.pointerId,key,coords,start,value:draft[key]};
-    renderExhibit.stationPointer.value=event.pointerId;
-    stationSurface.setPointerCapture(event.pointerId);
-    event.preventDefault();updateStationValue();paintCues();
-  });
-  stationSurface.addEventListener('pointermove',event=>{
-    if(stationDrag?.id===event.pointerId){adjustFromPointer(stationDrag,event);updateStationValue();return;}
-    if((launched && !canOrbit) || event.pointerType==='touch')return;
-    const hit=editTarget(event,true);
-    if(hit!==stationHover){stationHover=hit;updateStationValue();paintCues();}
-    stationSurface.style.cursor=hit==='y0'?'ns-resize':hit?'grab':'';
-  });
-  stationSurface.addEventListener('lostpointercapture',()=>{
-    stationDrag=stationHover=null;renderExhibit.stationPointer.value=-1;updateStationValue();paintCues();
-  });
-  stationSurface.addEventListener('pointerleave',()=>{
-    if(stationHover){stationHover=null;updateStationValue();paintCues();}
-  });
-  const stationToggle=document.getElementById('toggleRigInset');
-  stationToggle.hidden=!renderExhibit;
-  stationToggle.addEventListener('click',()=>{
-    renderExhibit.stationOpen=document.getElementById('rigInset').hidden;
-    if(phoneView.matches && renderExhibit.stationOpen){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
-    stationHover=null;drawTrajectory();
-  });
-  stationLaunch.addEventListener('click',()=>btnLaunch.click());
   let graphPress;
   trajCanvas.addEventListener("pointerdown", event => {
     hideProbe();
-    if(event.button===0 && event.isPrimary && renderExhibit && !state.playing){
-      const key=editTarget(event);
-      if(key){
-        const coords=renderExhibit.dragCoordinates(),start=coords(event.clientX,event.clientY);
-        if(start){
-          modelDrag={id:event.pointerId,key,coords,start,value:draft[key]};
-          hoverCue=null;
-          paintCues();
-          placeRigHints(trajCanvas.clientWidth,trajCanvas.clientHeight);
-          trajCanvas.setPointerCapture(event.pointerId);event.preventDefault();return;
-        }
+    if(handle && event.isPrimary && event.button===0){
+      const rect=trajCanvas.getBoundingClientRect();
+      const x=event.clientX-rect.left,y=event.clientY-rect.top;
+      const height=Math.hypot(x-handle.x+25,y-handle.y)<21;
+      if(height || Math.hypot(x-handle.tip.x,y-handle.tip.y)<24){
+        sideDrag={id:event.pointerId,rect,height,origin:handle,startY:y,y0:draft.y0};
+        trajCanvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        return;
       }
-    }
-    if(canOrbit && event.button===0){
-      fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-      trajCanvas.setPointerCapture(event.pointerId);
-      return;
     }
     if (!event.isPrimary || event.button !== 0) return;
     graphPress = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
@@ -1297,55 +1156,36 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       state.playing = false;
       stopAnimationLoop();
       updatePlayButtons();
-    } else seekTrajectory(event);
+      updateUI();
+    } else if(launched)seekTrajectory(event);
   });
   trajCanvas.addEventListener("pointermove", event => {
-    if(modelDrag && event.pointerId===modelDrag.id){
-      adjustFromPointer(modelDrag,event);
-      return;
-    }
-    if(!event.buttons && event.pointerType!=="touch" && renderExhibit && !state.playing){
-      const hit=editTarget(event);
-      setHoverCue(hit);
-      if(hit)hideProbe();
-      trajCanvas.style.cursor=hit==='y0'?'ns-resize':hit?'grab':'';
-    }
-    const previous=fingers.get(event.pointerId);
-    if(previous){
-      const distance=fingers.size===2?pinchDistance():0;
-      fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-      if(distance>0){const next=pinchDistance();if(next>0)zoomView((next/distance)**.68);return;}
-      if(fingers.size===1){
-        view.active=true;
-        const turnLimit=Math.PI;
-        const deltaX=event.clientX-previous.x;
-        const deltaY=event.clientY-previous.y;
-        if(!deltaX && !deltaY)return;
-        const tiltPerPixel=Math.PI/(2*trajCanvas.clientHeight);
-        view.pitch=Math.max(-Math.PI/5,Math.min(Math.PI/18,view.pitch-deltaY*tiltPerPixel));
-        const radiansPerPixel=Math.PI/(3*trajCanvas.clientWidth);
-        view.yaw=Math.max(-turnLimit,Math.min(turnLimit,view.yaw-deltaX*radiansPerPixel));
-        updateUI();
+    if(sideDrag?.id===event.pointerId){
+      const {rect,origin,height,y0,startY}=sideDrag;
+      const x=event.clientX-rect.left,y=event.clientY-rect.top;
+      if(height){
+        changeSetting(sliderY0,Math.round(y0+(startY-y)/origin.scale));
+      }else{
+        const dx=Math.max(0,x-origin.x),dy=origin.y-y;
+        sliderTheta.value=Math.round(Math.atan2(dy,dx)*180/Math.PI);
+        draft.theta=Number(sliderTheta.value);
+        changeSetting(sliderV0,Math.round((Math.hypot(dx,dy)-34)/1.3));
       }
       return;
     }
-    if(!hoverCue && !event.buttons && event.pointerType!=="touch" && trajectoryView && launched && !state.playing && state.t>=trajectoryView.p.T && trajectoryView.p.T>0){
-      inspectFlight(event);return;
+    if(!event.buttons && event.pointerType!=="touch" && launched && !state.playing && state.t>=trajectoryView.p.T){
+      inspectFlight(event);
+      return;
     }
     if (graphPress?.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - graphPress.x, event.clientY - graphPress.y) >= 3) graphPress.dragging = true;
-    if (graphPress.dragging) seekTrajectory(event);
+    if (graphPress.dragging && launched) seekTrajectory(event);
   });
-  trajCanvas.addEventListener("lostpointercapture", event => { fingers.delete(event.pointerId);if(modelDrag?.id===event.pointerId){modelDrag=null;paintCues();}angleValue.hidden=true;graphPress=null; });
-
-  function setHoverCue(key){
-    if(hoverCue===key)return;
-    hoverCue=key;
-    paintCues();
-    placeRigHints(trajCanvas.clientWidth,trajCanvas.clientHeight);
-  }
-  trajCanvas.addEventListener("pointerleave",()=>{hideProbe();setHoverCue(null);trajCanvas.style.cursor='';});
-  window.addEventListener('blur',()=>setHoverCue(null));
+  trajCanvas.addEventListener("lostpointercapture",()=>{
+    sideDrag=null;
+    graphPress=null;
+  });
+  trajCanvas.addEventListener("pointerleave",hideProbe);
 
   function bindAngleChartScrub(canvas) {
     let dragging = false;
