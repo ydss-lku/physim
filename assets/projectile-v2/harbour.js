@@ -190,22 +190,18 @@ if(z<0)crane(x-12,z);
     block(steel,x,base+h+2.5,z,w*.72,2,w*.60);
     for(let y=base+5;y<base+h;y+=3.4)block(i%5?steel:light,x,y,z,w*1.02,.32,w*.78);
   }
+  // A shared material keeps the quay, cranes and skyline in one draw.
+  const count=Array.from(batches.values()).reduce((n,list)=>n+list.length,0);
+  const yard=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),count);
+  let index=0;
   for(const [color,matrices] of batches){
-    const mat=new T.MeshStandardMaterial({color,roughness:.68,metalness:.33});
-    const mesh=new T.InstancedMesh(new T.BoxGeometry(),mat,matrices.length);
-    mat.onBeforeCompile=shader=>{
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 yardUV;')
-        .replace('#include <begin_vertex>','#include <begin_vertex>\nyardUV=(instanceMatrix*vec4(position,1.)).xyz;');
-      shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 yardUV;')
-        .replace('#include <color_fragment>',`#include <color_fragment>
-          vec3 q=yardUV;
-          float ribs=sin((q.x+q.z)*15.);
-          float wear=.5+.5*sin(q.z*1.7+sin(q.x*1.1))*sin(q.x*.91+q.y*.63);
-          float mask=1.-smoothstep(.035,.25,fwidth(q.x+q.z));
-          diffuseColor.rgb*=.83+.13*wear+.048*ribs*mask;`);
-    };
-    matrices.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix));mesh.castShadow=true;mesh.receiveShadow=true;district.add(mesh);
+    const tint=new T.Color(color);
+    for(const matrix of matrices){
+      yard.setMatrixAt(index,matrix);
+      yard.setColorAt(index++,tint);
+    }
   }
+  district.add(yard);
   // Break up reflections into bands of wind ripples, anchored to harbour metres.
   const water=new T.ShaderMaterial({
     uniforms:{time:{value:0},dusk:{value:0}},
@@ -213,17 +209,12 @@ if(z<0)crane(x-12,z);
       void main(){vec4 world=modelMatrix*vec4(position,1.);metres=position.xy;eye=cameraPosition-world.xyz;
         gl_Position=projectionMatrix*viewMatrix*world;}`,
     fragmentShader:`varying vec2 metres;varying vec3 eye;uniform float time,dusk;
-      float waveHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-      float waveNoise(vec2 p){vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
-        return mix(mix(waveHash(i),waveHash(i+vec2(1,0)),u.x),mix(waveHash(i+vec2(0,1)),waveHash(i+1.),u.x),u.y);}
       void main(){
-        vec2 p=metres;float t=time;
-        float bend=waveNoise(p*.091+vec2(t*.027,0.));
-        vec2 q=vec2(p.x*.41+p.y*.11,p.y*1.37-p.x*.18)+vec2(bend*3.,t*.32);
+        vec2 p=metres;
+        float bend=sin(p.x*.091+time*.1);
+        float ripple=sin(p.y*1.37-p.x*.18+bend+time*.32);
         float detail=1.-smoothstep(.07,.75,length(fwidth(p)));
-        float a=waveNoise(q)-.5,b=waveNoise(q*2.35+vec2(t*.09,0.))-.5;
-        float c=waveNoise(q*.39+3.)-.5;
-        vec3 n=normalize(vec3(.085*c+.07*a,1.,.17*c+.16*a+.09*b*detail));
+        vec3 n=normalize(vec3(.035*bend,1.,.065*ripple*detail));
         vec3 v=normalize(eye),r=reflect(-v,n);
         float fres=pow(1.-max(.0,dot(v,n)),3.);
         float current=.5+.5*sin(p.x*.085+p.y*.046+.9*bend);

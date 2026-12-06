@@ -9,7 +9,7 @@ html[data-theme=tech] h1{color:#fcee0a}
 .shell,.plots>section,details{position:relative;background:var(--sheet),var(--panel);border:1px solid var(--line)}
 .shell{padding:15px;box-shadow:3px 4px 0 #d6d6c7,4px 5px 0 #abb2a3,0 9px 16px #35433724}
 html[data-theme=paper] .shell:after{content:'';position:absolute;right:-1px;top:-1px;width:20px;height:20px;background:linear-gradient(45deg,#e4e4d4 46%,#aab29f 49%,var(--ground) 52%);pointer-events:none}
-html[data-theme=tech] .shell{--aug-tl:25px;--aug-tr:8px;--aug-br:28px;--aug-bl:8px;--aug-border-all:1px;--aug-border-bg:#547880;border:0;box-shadow:none;filter:drop-shadow(0 12px 22px #0009)}
+html[data-theme=tech] .shell{--aug-tl:25px;--aug-tr:8px;--aug-br:28px;--aug-bl:8px;--aug-border-all:1px;--aug-border-bg:#547880;border:0;box-shadow:0 6px 14px #0006}
 .bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,27%);gap:20px}
 .instrument{min-width:0;background:var(--field);border:1px solid var(--line);padding:12px}
 html[data-theme=tech] .instrument{border-image:url("night-edge.png") 64 / 64px / 15px stretch}
@@ -250,7 +250,11 @@ main .observation .viewport{height:clamp(360px,41vw,595px);border:1px solid var(
 @keyframes minimum-reveal{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.speed-chart .minimum[display="inline"]{animation:none}}
 
-@media (max-width: 640px), (max-height: 520px) and (pointer: coarse){.viewport #ballInset{width:clamp(94px,23%,126px);height:auto;aspect-ratio:1.55}.viewport #rigInset{width:clamp(118px,28%,156px)}.viewport .camera-choice button,.viewport #toggleRigInset{min-height:36px;min-width:36px;width:36px;height:36px}.viewport .camera-choice svg,.viewport #toggleRigInset svg{width:19px;height:19px}}
+@media (max-width: 640px), (max-height: 520px) and (pointer: coarse){.viewport #ballInset{right:46px;width:clamp(94px,23%,126px);height:auto;aspect-ratio:1.55}.viewport #rigInset{width:clamp(118px,28%,156px)}.viewport .camera-choice button,.viewport #toggleRigInset{min-height:36px;min-width:36px;width:36px;height:36px}.viewport .camera-choice svg,.viewport #toggleRigInset svg{width:19px;height:19px}}
 
-html.economy-render[data-theme=tech] .shell{filter:none;box-shadow:0 6px 14px #0006}
-html.economy-render body{background:var(--ground)}html.economy-render .viewport{contain:layout paint;isolation:isolate}html.economy-render .viewport>canvas{transform:translateZ(0)}
+html.economy-render .viewport{contain:layout paint;isolation:isolate}
+
+/* Keep the viewport independent of document-sized gradient repaints. */
+html.economy-render body{background:var(--ground)}
+html.economy-render .shell{box-shadow:none}
+#ballInset.is-over-ball{opacity:.24}

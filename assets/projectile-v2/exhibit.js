@@ -4,7 +4,7 @@ function createProjectileExhibit(canvas) {
   const phoneView=matchMedia("(max-width: 640px), (max-height: 520px) and (pointer: coarse)");
   const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:!phoneView.matches});
   renderer.setClearColor(0,0);
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -111,7 +111,6 @@ function createProjectileExhibit(canvas) {
   const speedShaft=new T.Mesh(new T.CylinderGeometry(.085,.085,1,16),initialVector.cone.material);
   initialVector.add(speedShaft);
   const speedEdges=[outlineGuide(speedShaft),outlineGuide(initialVector.cone)];
-  let arrowLength=1,mainArrowMetresPerPixel=0;
   function sizeSpeedArrow(length,metresPerPixel){
     const shaftRadius=Math.min(length*.095,.24,Math.max(.065,2.4*metresPerPixel));
     const headLength=Math.min(length*.36,Math.max(.48,10*metresPerPixel));
@@ -372,19 +371,9 @@ function createProjectileExhibit(canvas) {
     });
   }
   function ease(t){t=Math.max(0,Math.min(1,t));return t*t*t*(10+t*(-15+6*t));}
-  const plateCanvas=document.createElement('canvas');
-  plateCanvas.setAttribute('aria-hidden','true');
-  plateCanvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none';
-  canvas.after(plateCanvas);
-  let stillFlight=null;
-  let lastFrame,stationFlightKey=null,impactShadowKey=null;
-  function render({w,h,start,muzzleY,x,y,theta,size,view,flight,inset,ready,preview,impactAge,editSpeed,editable}){
-    const still=render.useFlightPlate && !ready && !preview && !view.active && (!editable || impactAge>=0 && impactAge<1.65);
-    const plateKey=still?[w,h,theta,flight.y0,flight.T,flight.vx,render.stationOpen,document.documentElement.dataset.theme].join('/'):null;
-    if(still && stillFlight?.key===plateKey)return stillFlight.project;
-    if(stillFlight){plateCanvas.style.display='none';canvas.style.visibility='';}
-    stillFlight=null;
-    const ratio=Math.max(.4,Math.min(devicePixelRatio||1,phoneView.matches?1:2,Math.sqrt(1600000/(w*h)))*qualityScale);
+  let lastFrame,stationFlightKey=null;
+  function render({w,h,start,muzzleY,x,y,theta,size,view,flight,ready,preview,impactAge,editSpeed,editable}){
+    const ratio=Math.max(.4,Math.min(devicePixelRatio||1,phoneView.matches?1:1.35,Math.sqrt(1600000/(w*h)))*qualityScale);
     if(w!==previousWidth || h!==previousHeight || ratio!==previousRatio){
       renderer.setPixelRatio(ratio);
       renderer.setSize(w,h,false);
@@ -398,23 +387,13 @@ function createProjectileExhibit(canvas) {
     rig.position.set(mx-1.86*Math.cos(angle)*size,my-1.86*Math.sin(angle)*size,0);
     ball.scale.setScalar(Math.max(4,.235*size));
     ball.position.set(x-w/2,h/2-y,0);
-    // Keep the sun shadow texels in metres as the flight framing changes scale.
     key.target.position.copy(rig.position);
     key.position.copy(rig.position).addScaledVector(sunOffset,size);
-    const shadowCamera=key.shadow.camera;
-    Object.assign(shadowCamera,{left:-22*size,right:22*size,top:20*size,bottom:-20*size,near:size,far:130*size});
-    shadowCamera.updateProjectionMatrix();key.shadow.normalBias=.012*size;
     placeHarbour(rig.position.x,my-flight.y0*size-ball.scale.x,size,document.documentElement.dataset.theme==="tech");
     const landed=!ready && flight.T>0 && flight.time>=flight.T;
-    // At contact the carriage, light and ground have stopped moving. The dust
-    // and chips receive lighting but do not cast shadows into the deck map.
-    const shadowKey=landed ? [size,theta,flight.y0,preview?.theta,preview?.y0,preview?.v0].join('/') : null;
-    renderer.shadowMap.autoUpdate=shadowKey===null;
-    if(shadowKey!==null && shadowKey!==impactShadowKey)renderer.shadowMap.needsUpdate=true;
-    impactShadowKey=shadowKey;
     const landedAge=landed?(impactAge<0?Infinity:impactAge):0;
-    updateEarth(size,my-flight.y0*size-ball.scale.x,rig.position.y-1.118*size,rig.position.x,ball,document.documentElement.dataset.theme==="tech",mx,still?0:flight.time,flight.vx,landedAge);
-    const phase=still?1:ready?0:Math.min(1,flight.time/Math.max(.001,flight.T));
+    updateEarth(size,my-flight.y0*size-ball.scale.x,rig.position.y-1.118*size,rig.position.x,ball,document.documentElement.dataset.theme==="tech",mx,flight.time,flight.vx,landedAge);
+    const phase=ready?0:Math.min(1,flight.time/Math.max(.001,flight.T));
     const sweep=ease(phase/.62),settle=ease((phase-.56)/.44);
     const opening=view.launchFrame;
     const yaw=(opening ? opening.yaw*(1-settle) : -.71+.36*sweep+.35*settle)+view.yaw;
@@ -437,7 +416,6 @@ function createProjectileExhibit(canvas) {
     pendingPlatform.getObjectByName('Lift direction').visible=editable;
     initialVector.visible=editable;
     const length=editSpeed*.16;
-    arrowLength=length;
     sizeSpeedArrow(length,0); // Measure the rig independently of the preceding camera zoom.
 
 
@@ -458,7 +436,7 @@ function createProjectileExhibit(canvas) {
     const carriage=new T.Box3().setFromObject(rig,false);
     for(const x of [carriage.min.x,carriage.max.x])for(const y of [carriage.min.y,carriage.max.y])for(const z of [carriage.min.z,carriage.max.z])include(x,y,z);
     for(let i=0;i<=32;i++){
-      const t=(still?flight.T:flight.time)*i/32;
+      const t=flight.time*i/32;
       include(mx+flight.vx*t*size,my+(flight.vy0*t-flight.g*t*t/2)*size,0);
     }
     const aim=bounds.getCenter(v);
@@ -495,7 +473,6 @@ function createProjectileExhibit(canvas) {
     // Maintain a usable silhouette in a wide landing shot without moving the tip.
     const tipDepth=-initialVector.getWorldPosition(new T.Vector3()).applyMatrix4(flightCamera.matrixWorldInverse).z;
     const metrePerPixel=2*tipDepth/(h*size*flightCamera.projectionMatrix.elements[5]);
-    mainArrowMetresPerPixel=metrePerPixel;
     sizeSpeedArrow(length,metrePerPixel);
     initialVector.line.visible=false;
     lastFrame={yaw,pitch,zoom,offset:flightCamera.position.clone().sub(ground).divideScalar(size)};
@@ -503,30 +480,8 @@ function createProjectileExhibit(canvas) {
     cat.visible=fetchedBall.visible=false;ball.visible=true;
     drawImpact(landed?impactAge:-1,size);
     pendingSetup.visible=false;
-    if(inset && !still){
-      const iw=inset.w, ih=inset.h;
-      const radius=Math.min(32,ih*.095,iw*.08);
-      const zoom=radius/ball.scale.x;
-      alignSideCamera(portraitCamera,iw/zoom,ih/zoom,
-        ball.position.x+iw*.08/zoom,ball.position.y,
-        ball.position.x,ball.position.y+.55*size);
-      const showRig=rig.visible;
-      rig.visible=false;
-      renderer.setViewport(0,0,iw,ih);renderer.setScissor(0,0,iw,ih);renderer.setScissorTest(true);
-      frameStain(portraitCamera,ih,size,impactAge,landed);
-      if(landed)for(const update of impactBatches)update(portraitCamera);
-      renderer.render(scene,portraitCamera);
-      const source=renderer.domElement;
-      const sw=Math.floor(iw*ratio),sh=Math.floor(ih*ratio);
-      inset.ctx.clearRect(0,0,iw,ih);
-      inset.ctx.drawImage(source,0,source.height-sh,sw,sh,0,0,iw,ih);
-      renderer.setScissorTest(false);renderer.setViewport(0,0,w,h);
-      rig.visible=showRig;
-
-    }
     pendingSetup.visible=Boolean(setup);
-    frameStain(flightCamera,h,size,impactAge,landed && !still);
-    if(still){ball.visible=false;burst.visible=false;}
+    frameStain(flightCamera,h,size,impactAge,landed);
     if(landed)for(const update of impactBatches)update(flightCamera);
     if(fetchEnabled && landed)showFetch(impactAge,size,h);
     const activeRig=setup?pendingSetup:rig;
@@ -559,83 +514,84 @@ function createProjectileExhibit(canvas) {
       v.set(mx+horizontal*size,my+(height-flight.y0)*size,z*size).project(flightCamera);
       return {x:(v.x+1)*w/2,y:(1-v.y)*h/2};
     };
-    if(still){
-      plateCanvas.width=canvas.width;plateCanvas.height=canvas.height;
-      plateCanvas.getContext('2d').drawImage(canvas,0,0);
-      plateCanvas.style.display='block';canvas.style.visibility='hidden';
-      project.flightPlate=true;stillFlight={key:plateKey,project};
-    }
     return project;
   };
-  // A level camera parallel to the flight plane preserves its x/y ruler.
-  // A lens shift frames that plane while foreground and background retain perspective.
-  function alignSideCamera(cam,width,height,cx,cy,eyeX,eyeY){
-    const distance=height/(2*Math.tan(T.MathUtils.degToRad(cam.fov/2)));
-    cam.position.set(eyeX,eyeY,distance);
-    cam.setViewOffset(width,height,cx-eyeX,eyeY-cy,width,height);
-  }
   const flightCamera=new T.PerspectiveCamera(38,1,.1,200000);
-  const portraitCamera=new T.PerspectiveCamera(34,1,.1,200000);
   const stationCam=new T.OrthographicCamera(-1,1,1,-1,.1,200000);
   const stationPanel=document.getElementById('rigInset'),stationCanvas=document.getElementById('rigInsetCanvas');
-  const stationBackdrop=new T.Color(0x364b54);
   const stationToggle=document.getElementById('toggleRigInset');
   const stationPointer={value:-1};
   render.stationPointer=stationPointer;
-  // Thin model-space guides need a wider luminous core in the small inset.
-  const stationArcGeometry=new T.TorusGeometry(arcRadius,.092,8,20,outerAngle-innerAngle);
-  const stationCueMaterials={};
-  for(const key of ['theta','y0']){
-    stationCueMaterials[key]=new T.MeshBasicMaterial({color:0xe6a1ff,transparent:true,
-      toneMapped:false,fog:false,depthWrite:true});
-  }
   let cuePulse=1,focusedCue=null;
-  function stationGuide(group,key,enabled){
-    const material=stationCueMaterials[key];
-    const focused=focusedCue===key;
-    material.color.setHex(focused?0xf8e4ff:0xe6a1ff);
-    material.opacity=focused?1:focusedCue ? .65 : .86+.14*cuePulse;
-    for(const mesh of group.children){
-      if(enabled){
-        mesh.userData.mainMaterial=mesh.material;
-        mesh.material=material;
-        if(mesh.geometry.type==='TorusGeometry'){
-          mesh.userData.mainGeometry=mesh.geometry;mesh.geometry=stationArcGeometry;
-        }else mesh.scale.set(1.3,1,1.3);
-      }else{
-        mesh.material=mesh.userData.mainMaterial;
-        if(mesh.userData.mainGeometry)mesh.geometry=mesh.userData.mainGeometry;
-        mesh.scale.set(1,1,1);
-      }
-      mesh.children[0].visible=!enabled;
-    }
-  }
+  // Use the same projected anchors as hit testing so zoom and touch stay aligned.
   function drawStation(){
     if(stationPanel.hidden)return;
-    const width=stationCanvas.clientWidth,height=stationCanvas.clientHeight,ratio=renderer.getPixelRatio();
-    const sw=Math.floor(width*ratio),sh=Math.floor(height*ratio);
-    if(!sw||!sh)return;
-    if(stationCanvas.width!==sw||stationCanvas.height!==sh){stationCanvas.width=sw;stationCanvas.height=sh;}
-    renderer.setViewport(0,0,width,height);renderer.setScissor(0,0,width,height);renderer.setScissorTest(true);
-    const background=scene.background;scene.background=stationBackdrop;
-    const showRig=rig.visible,showPlatform=platform.visible;
-    if(pendingSetup.visible){rig.visible=false;platform.visible=false;}
-    const root=pendingSetup.visible?pendingSetup:rig;
-    sizeSpeedArrow(arrowLength,(stationCam.top-stationCam.bottom)/(height*root.scale.x));
-    const lift=(pendingSetup.visible?pendingPlatform:platform).getObjectByName('Lift direction');
-    stationGuide(angleGuide,'theta',true);stationGuide(lift,'y0',true);
-    renderer.render(scene,stationCam);
-    stationGuide(angleGuide,'theta',false);stationGuide(lift,'y0',false);
-    sizeSpeedArrow(arrowLength,mainArrowMetresPerPixel);
-    rig.visible=showRig;platform.visible=showPlatform;scene.background=background;
-    stationCanvas.getContext('2d').drawImage(renderer.domElement,0,renderer.domElement.height-sh,sw,sh,0,0,sw,sh);
-    renderer.setScissorTest(false);renderer.setViewport(0,0,previousWidth,previousHeight);
+    const width=stationCanvas.clientWidth,height=stationCanvas.clientHeight;
+    if(!width || !height)return;
+    const dpr=Math.min(devicePixelRatio || 1,1.5);
+    const sw=Math.round(width*dpr),sh=Math.round(height*dpr);
+    if(stationCanvas.width!==sw || stationCanvas.height!==sh){
+      stationCanvas.width=sw;
+      stationCanvas.height=sh;
+    }
+    const ctx=stationCanvas.getContext('2d');
+    ctx.setTransform(sw/width,0,0,sh/height,0,0);
+    const {pivot,muzzle,speedTip,liftBadge,base,onArc}=render.controlAnchor(true);
+    const unit=Math.hypot(muzzle.x-pivot.x,muzzle.y-pivot.y)/1.86;
+    const metal=ctx.createLinearGradient(0,0,0,height);
+    metal.addColorStop(0,'#243f4c');
+    metal.addColorStop(1,'#47636b');
+    ctx.fillStyle=metal;
+    ctx.fillRect(0,0,width,height);
+    ctx.lineCap='round';
+    function line(a,b,color,weight){
+      ctx.beginPath();
+      ctx.moveTo(a.x,a.y);
+      ctx.lineTo(b.x,b.y);
+      ctx.strokeStyle=color;
+      ctx.lineWidth=weight;
+      ctx.stroke();
+    }
+    function arrow(points,key){
+      const tip=points.at(-1),last=points.at(-2);
+      const angle=Math.atan2(tip.y-last.y,tip.x-last.x);
+      const color=focusedCue===key?'#fff1ff':'#e6a1ff';
+      ctx.globalAlpha=focusedCue ? (focusedCue===key?1:.52) : cuePulse;
+      ctx.beginPath();
+      for(const p of points)ctx.lineTo(p.x,p.y);
+      ctx.lineWidth=key==='v0'?3:2;
+      ctx.strokeStyle=color;
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(tip.x,tip.y);
+      ctx.rotate(angle);
+      ctx.fillStyle=color;
+      ctx.beginPath();
+      ctx.moveTo(1,0);ctx.lineTo(-5,-3.5);ctx.lineTo(-5,3.5);ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha=1;
+    }
+    ctx.fillStyle='#122a34';
+    for(const dx of [-1.1,1.1])ctx.fillRect(base.x+dx*unit,base.y,.32*unit,height);
+    ctx.fillRect(base.x-1.65*unit,base.y-2,3.3*unit,5);
+    ctx.fillStyle='#ecad39';
+    ctx.fillRect(base.x-1.65*unit,base.y-2,3.3*unit,1);
+    line(pivot,muzzle,'#102530',unit*.55);
+    line(pivot,muzzle,'#c7d7d8',unit*.23);
+    for(const [r,color] of [[.61,'#0e202b'],[.42,'#e8ae43'],[.23,'#385664']]){
+      ctx.beginPath();ctx.arc(pivot.x,pivot.y,r*unit,0,Math.PI*2);
+      ctx.fillStyle=color;ctx.fill();
+    }
+    if(!initialVector.visible)return;
+    arrow([muzzle,speedTip],'v0');
+    const arc=render.angleGuidePoints(onArc);
+    arrow(arc.slice(0,11),'theta');
+    arrow(arc.slice(11),'theta');
+    for(const sign of [-1,1]){
+      arrow([liftBadge,{x:liftBadge.x,y:liftBadge.y+sign*unit}],'y0');
+    }
   }
   const platform=scene.getObjectByName('Launch platform');
-  stationCam.layers.set(2);
-  for(const group of [platform,rig,pendingSetup,angleGuide,initialVector])
-    group.traverse(object=>object.layers.enable(2));
-  scene.traverse(object=>{if(object.isLight)object.layers.enable(2);});
   const picker=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,0,1),0);
   function aimRay(x,y,cam,surface=canvas){
     const r=surface.getBoundingClientRect();
@@ -724,7 +680,7 @@ function createProjectileExhibit(canvas) {
     arcMaterial.opacity=level('theta',1);
     for(const material of liftCueMaterials)material.opacity=level('y0',.94);
     initialVector.line.material.opacity=initialVector.cone.material.opacity=level('v0',.98);
-    if(redraw && !stillFlight){drawStation();renderer.render(scene,flightCamera);}
+    if(redraw){drawStation();renderer.render(scene,flightCamera);}
   };
   // React to sustained frame pressure, not a single GC pause or background tab.
   let qualityScale=1,slowMs=0,fastMs=0;
@@ -733,8 +689,11 @@ function createProjectileExhibit(canvas) {
     ms=Math.min(ms,200);
     slowMs=ms>29?slowMs+ms:Math.max(0,slowMs-ms);
     fastMs=ms<19?fastMs+ms:0;
-    if(slowMs>=360){qualityScale=Math.max(.25,qualityScale-.2);if(qualityScale<=.75){renderer.shadowMap.enabled=false;document.documentElement.classList.add('economy-render');}if(qualityScale<=.45 && ms>38)render.useFlightPlate=true;slowMs=fastMs=0;}
-    else if(fastMs>=3500){qualityScale=Math.min(1,qualityScale+.075);if(qualityScale>=.95 && !render.useFlightPlate){renderer.shadowMap.enabled=true;document.documentElement.classList.remove('economy-render');}slowMs=fastMs=0;}
+    if(slowMs>=360 || fastMs>=3500){
+      qualityScale=slowMs>=360 ? Math.max(.4,qualityScale-.15) : Math.min(1,qualityScale+.075);
+      document.documentElement.classList.toggle('economy-render',qualityScale<.8);
+      slowMs=fastMs=0;
+    }
   };
   render.impactDurationMs=fetchEnabled?4750:1650;
   render.cameraFrame=()=>lastFrame;
