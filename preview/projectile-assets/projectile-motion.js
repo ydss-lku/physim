@@ -232,10 +232,105 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const fineSettings=document.querySelector('.fine-settings');
   document.querySelector('.transport').after(fineSettings);
   fineSettings.open=true;
-  const link=document.querySelector('.full-view');
-  const fullURL=new URL('projectile-motion.html',document.baseURI);
-  fullURL.search=location.search;
-  link.href=fullURL;
+  let renderExhibit=null;
+  const modePicker=document.querySelector('.view-picker');
+  const modeStatus=document.getElementById('viewStatus');
+  const preferenceKey='projectile.view.v1';
+  const modes=['auto','3d','2d'];
+  // A phone stays a phone in landscape. A narrow desktop window stays desktop.
+  const phoneDevice=navigator.userAgentData?.mobile ||
+    /iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent) ||
+    ((navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches) &&
+      Math.min(screen.width,screen.height)<600);
+  let preference='auto';
+  try{
+    const saved=localStorage.getItem(preferenceKey);
+    if(modes.includes(saved))preference=saved;
+  }catch{}
+  let cachedScene=null;
+  let loadingScene=false;
+  let unavailable=false;
+  const loadedScripts=new Set();
+  async function loadScene(){
+    for(const src of ['assets/seawater/three.min.js','preview/projectile-assets/earth-cut.js?v=hybrid125',
+      'preview/projectile-assets/harbour.js?v=hybrid125','preview/projectile-assets/exhibit.js?v=hybrid125']){
+      if(loadedScripts.has(src))continue;
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src=src;
+        const timer=setTimeout(()=>{
+          script.remove();
+          reject(new Error('3D loading timed out'));
+        },12000);
+        script.onload=()=>{clearTimeout(timer);resolve();};
+        script.onerror=()=>{clearTimeout(timer);reject(new Error('Could not load '+src));};
+        document.head.append(script);
+      });
+      loadedScripts.add(src);
+    }
+    return createProjectileExhibit(document.getElementById('exhibitCanvas'));
+  }
+  function refreshPicker(){
+    for(const button of modePicker.querySelectorAll('button')){
+      button.disabled=state.playing || loadingScene;
+      button.classList.toggle('auto-target',preference==='auto' && button.value===(renderExhibit?'3d':'2d'));
+      button.setAttribute('aria-pressed',String(button.value===preference));
+    }
+    modeStatus.textContent=loadingScene?'…':unavailable
+      ?labLanguage.pick('3D unavailable · 2D','3D 未能載入 · 2D')
+      :'';
+  }
+  async function chooseView(mode){
+    if(state.playing || loadingScene || !modes.includes(mode))return;
+    preference=mode;
+    const use3d=mode==='3d' || (mode==='auto' && !phoneDevice);
+    unavailable=false;
+    if(use3d && !cachedScene){
+      loadingScene=true;
+      refreshPicker();
+      btnLaunch.disabled=true;
+      try{cachedScene=await loadScene();}
+      catch(error){unavailable=true;console.warn(error);}
+      finally{loadingScene=false;}
+    }
+    const next=use3d?cachedScene:null;
+    if(next!==renderExhibit || !document.documentElement.dataset.render){
+      clearImpact();
+      syncCues(false);
+      resetView();
+      view.launchFrame=null;
+      handle=sideDrag=modelDrag=stationDrag=stationHover=hoverCue=null;
+      canOrbit=false;
+      trajCanvas.classList.remove('can-orbit');
+      renderExhibit=next;
+      angleValue.hidden=true;
+      document.getElementById('rigInset').hidden=true;
+      stationToggle.hidden=!next;
+      document.documentElement.dataset.render=next?'3d':'2d';
+      document.documentElement.classList.remove('economy-render');
+      fineSettings.open=!next;
+      for(const [node,key] of [[sceneTheta,'theta'],[sceneV0,'v0'],[sceneY0,'y0']]){
+        node.parentElement.style.color=next?next.cueColors[key]:'';
+      }
+      rangeLayoutKey=null;
+      lastInsetPaint=-Infinity;
+    }
+    updatePlayButtons();
+    updateUI();
+  }
+  modePicker.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(!button || button.disabled)return;
+    try{localStorage.setItem(preferenceKey,button.value);}catch{}
+    chooseView(button.value);
+  });
+  const view={launchFrame:null,active:false,yaw:0,pitch:0,zoom:1};
+  const fingers=new Map();
+  let canOrbit=false;
+  function resetView(){
+    Object.assign(view,{active:false,yaw:0,pitch:0,zoom:1});
+    fingers.clear();
+  }
   let handle,sideDrag;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   function paintSide(ctx,w,h,scale,start,floor,p,pos){
@@ -299,7 +394,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   if(phoneView.matches){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
   insetToggle.addEventListener('click',()=>{
     ballInset.hidden=!ballInset.hidden;
-
+    if(phoneView.matches && !ballInset.hidden && renderExhibit)renderExhibit.stationOpen=false;
     insetToggle.setAttribute('aria-pressed',String(!ballInset.hidden));
     updateUI();
   });
@@ -419,6 +514,59 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function changeSetting(source,value){
     source.value=String(value);source.dispatchEvent(new Event('input',{bubbles:true}));
   }
+  const stationSurface=document.getElementById('rigInsetCanvas'),stationLaunch=document.getElementById('rigInsetLaunch');
+  const stationValue=document.getElementById('rigInsetValue');
+  let stationDrag=null,stationHover=null;
+  let modelDrag=null,hoverCue=null;
+  const angleValue=document.createElement('output');
+  angleValue.className='rig-angle-value';angleValue.hidden=true;
+  trajCanvas.parentElement.append(angleValue);
+  let arcPoints=[];
+  function editTarget(event,station=false){
+    const {muzzle,speedTip:end,liftBadge,onArc}=renderExhibit.controlAnchor(station);
+    const rect=(station?stationSurface:trajCanvas).getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    if(Math.hypot(x-liftBadge.x,y-liftBadge.y)<16)return 'y0';
+
+    const dx=end.x-muzzle.x,dy=end.y-muzzle.y;
+    const t=Math.max(.15,Math.min(1,((x-muzzle.x)*dx+(y-muzzle.y)*dy)/(dx*dx+dy*dy||1)));
+    if(Math.hypot(x-muzzle.x-t*dx,y-muzzle.y-t*dy)<10)return 'v0';
+    if((station?renderExhibit.angleGuidePoints(onArc):arcPoints).some(p=>Math.hypot(x-p.x,y-p.y)<9))return 'theta';
+    return renderExhibit.pickControl(event.clientX,event.clientY,station);
+  }
+  function placeRigHints(w,h){
+    angleValue.hidden=true;
+    if(state.playing)hoverCue=null;
+    if(!renderExhibit || state.playing)return;
+    const {muzzle,pivot,onArc,liftBadge,speedTip}=renderExhibit.controlAnchor();
+    arcPoints=renderExhibit.angleGuidePoints(onArc);
+    const tick=arcPoints[arcPoints.length-1],focused=modelDrag?.key ?? hoverCue;
+    if(focused)angleValue.style.color=renderExhibit.cueColors[focused];
+    if(focused==='theta'){
+      angleValue.hidden=false;angleValue.textContent=draft.theta+'°';
+      const dx=tick.x-pivot.x,dy=tick.y-pivot.y,len=Math.hypot(dx,dy)||1;
+      angleValue.style.left=Math.max(2,Math.min(w-angleValue.offsetWidth-2,tick.x+dx/len*15-angleValue.offsetWidth/2))+'px';
+      angleValue.style.top=Math.max(2,Math.min(h-angleValue.offsetHeight-2,tick.y+dy/len*15-angleValue.offsetHeight/2))+'px';
+    }
+    if(focused==='y0'){
+      angleValue.textContent='y₀ = '+draft.y0+' m';
+      angleValue.hidden=false;
+      angleValue.style.left=Math.max(2,Math.min(w-angleValue.offsetWidth-2,liftBadge.x-angleValue.offsetWidth/2))+'px';
+      angleValue.style.top=Math.max(2,Math.min(h-angleValue.offsetHeight-2,liftBadge.y-angleValue.offsetHeight-15))+'px';
+    }
+    if(focused==='v0'){
+      angleValue.hidden=false;angleValue.textContent='v₀ = '+draft.v0+' m/s';
+      const width=angleValue.offsetWidth,height=angleValue.offsetHeight;
+      const dx=speedTip.x-muzzle.x,dy=speedTip.y-muzzle.y;
+      const length=Math.hypot(dx,dy)||1;
+      // Dock the nearest edge of the readout just beyond the projected arrowhead.
+      const gap=4;
+      const reach=gap+Math.min(width*length/(2*Math.abs(dx)||1e-6),height*length/(2*Math.abs(dy)||1e-6));
+      const left=speedTip.x+dx/length*reach-width/2;
+      const top=speedTip.y+dy/length*reach-height/2;
+      angleValue.style.left=Math.max(2,Math.min(w-width-2,left))+'px';
+      angleValue.style.top=Math.max(2,Math.min(h-height-2,top))+'px';
+    }
+  }
   const previewLabel=document.createElement('output');
   previewLabel.className='launch-preview';previewLabel.hidden=true;
   trajCanvas.parentElement.append(previewLabel);
@@ -474,7 +622,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     if(landingRange.textContent!==reading)landingRange.textContent=reading;
     const width=landingRange.offsetWidth,height=landingRange.offsetHeight;
     const insetBounds=ballInset.hidden?null:ballInset.getBoundingClientRect();
-    const key=[w,h,end.x,end.y,model.R,model.T,width,height,insetBounds?.width,insetBounds?.height].join('/');
+    const key=[w,h,end.x,end.y,model.R,model.T,width,height,view.yaw,view.pitch,view.zoom,insetBounds?.width,insetBounds?.height].join('/');
     if(key===rangeLayoutKey)return;
     rangeLayoutKey=key;
     const curve=[];
@@ -486,7 +634,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     for(const [dx,dy] of [[12,15],[-width-12,15],[12,-height-13],[-width-12,-height-13],[12,-height/2],[-width-12,-height/2]]){
       const x=Math.max(3,Math.min(w-width-3,end.x+dx)),y=Math.max(3,Math.min(h-height-3,end.y+dy));
       const clearance=Math.min(...curve.map(q=>Math.hypot(Math.max(x-q.x,0,q.x-x-width),Math.max(y-q.y,0,q.y-y-height))));
-      if(y+height>h-30)continue;
+      if(!renderExhibit && y+height>h-30)continue;
       const underInset=!ballInset.hidden && x<ballInset.offsetLeft+ballInset.offsetWidth && x+width>ballInset.offsetLeft && y<ballInset.offsetTop+ballInset.offsetHeight && y+height>ballInset.offsetTop;
       const score=Math.min(20,clearance)-(underInset?100:0);
       if(score>best){best=score;landingRange.style.left=x+'px';landingRange.style.top=y+'px';}
@@ -499,17 +647,37 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
   function beginImpact(){
     clearImpact();
+
     impactStart=performance.now();
-
+    let previousImpactTime=impactStart;
     function fade(now){
-
-      if(now-impactStart>=650){impactFrame=0;drawTrajectory();return;}
+      renderExhibit?.observeFrame(now-previousImpactTime);previousImpactTime=now;
+      if(now-impactStart>=(renderExhibit?.impactDurationMs ?? 650)){impactFrame=0;drawTrajectory();return;}
       drawTrajectory();impactFrame=requestAnimationFrame(fade);
     }
     impactFrame=requestAnimationFrame(fade);
   }
+  let cueTimer=0,cueStart=0;
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  function paintCues(){
+    if(!renderExhibit)return;
+    const phase=(performance.now()-cueStart)*2*Math.PI/1500;
+    const opacity=reducedMotion.matches?1:.85+.15*Math.cos(phase);
+    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame);
+  }
+  function syncCues(enabled){
+
+    if(enabled && !cueTimer){
+      cueStart=performance.now();
+      paintCues();
+      cueTimer=setInterval(()=>{if(!document.hidden)paintCues();},phoneView.matches?150:50);
+    }else if(!enabled && cueTimer){
+      clearInterval(cueTimer);cueTimer=0;
+      renderExhibit.setCueOpacity(1);
+    }
+  }
   let lastInsetPaint=-Infinity;
-  function drawTrajectory() {
+  function drawSideTrajectory() {
     const {ctx,w,h} = setupCanvas(trajCanvas);
     const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
     const reference = angleAnalysis.open && state.showCompare ? calcPhysics(45,state.v0,state.y0,gravity) : null;
@@ -586,6 +754,109 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
     if(!launched)return;
     ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#ffce50";ctx.fill();ctx.strokeStyle="#142531";ctx.lineWidth=2;ctx.stroke();
+  }
+
+  function drawTrajectory() {
+    if(!renderExhibit)return drawSideTrajectory();
+    const {ctx,w,h} = setupCanvas(trajCanvas);
+    const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
+    const reference = angleAnalysis.open && state.showCompare ? calcPhysics(45,state.v0,state.y0,gravity) : null;
+    canOrbit=Boolean(renderExhibit && launched && p.T>0 && state.t>=p.T && !state.playing);
+    trajCanvas.classList.toggle('can-orbit',canOrbit);
+    if(!canOrbit && (view.active || fingers.size))resetView();
+    const pos=posAtTime(state.t,p);
+    const ready=!launched;
+    const hull=renderExhibit?.cannonBounds(state.theta) || {left:-3.8,right:1,bottom:-2.7,top:1};
+    const maxSpeed=Math.hypot(p.vx,p.vy0-gravity*p.T) || 1;
+    // Fit the projected model and the current ball.
+    // The two axes share one scale; the viewport aspect ratio sets the limiting axis.
+    function frameAt(scale){
+      const radius=Math.max(5,.27*scale);
+      const bx=pos.x*scale, by=pos.y*scale, origin=state.y0*scale;
+      return {
+        left:Math.min(hull.left*scale,bx-radius),
+        right:Math.max(hull.right*scale,bx+radius),
+        bottom:Math.min(origin+hull.bottom*scale,by-radius),
+        top:Math.max(origin+hull.top*scale,by+radius)
+      };
+    }
+    let low=0,high=Math.max(w,h)*2;
+    for(let i=0;i<24;i++){
+      const mid=(low+high)/2, box=frameAt(mid);
+      const fitsSubjects=box.right-box.left<=w-18 && box.top-box.bottom<=h-18;
+      const fitsGroundMargin=ready || box.bottom>=-h*.22;
+      if(fitsSubjects && fitsGroundMargin)low=mid;
+      else high=mid;
+    }
+    const scale=low, box=frameAt(scale);
+    const start=(w-box.right-box.left)/2;
+    // Keep the lowest visible subject just inside the frame. In wide shots this
+    // leaves the spare height above the field, instead of exposing the cutaway.
+    const floor=h-9+box.bottom;
+    const toPxX = x => start+x*scale;
+    const toPxY = y => floor-y*scale;
+    const frameTime=performance.now();
+    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=32;
+    const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
+    if(inset)lastInsetPaint=frameTime;
+    if(ballInset.hidden)lastInsetPaint=-Infinity;
+    const preview=draft.theta!==state.theta || draft.v0!==state.v0 || draft.y0!==state.y0 ? draft : null;
+    previewLabel.hidden=!preview;
+    if(preview)previewLabel.textContent=labLanguage.pick("Preview","預覽");
+    const project=renderExhibit({editable:!state.playing,editSpeed:draft.v0,ready,preview,impactAge:impactStart===null?-1:(performance.now()-impactStart)/1000,w,h,start,muzzleY:toPxY(state.y0),x:toPxX(pos.x),y:toPxY(pos.y),theta:state.theta,size:scale,view,flight:{...p,time:state.t,y0:state.y0,g:gravity}});
+    hideProbe();
+    trajectoryView = {p,project};
+    if(inset){
+      const point=project(pos.x,pos.y);
+      const left=ballInset.offsetLeft,top=ballInset.offsetTop;
+      const overlaps=point.x>=left-8 && point.x<=left+inset.w+8 &&
+        point.y>=top-8 && point.y<=top+inset.h+8;
+      ballInset.classList.toggle('is-over-ball',launched && overlaps);
+    }
+    placeRange(p,project,w,h);
+    stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
+    if(!canOrbit)stationHover=null;
+    if(!state.playing || state.t===0){
+      updateStationValue();
+      placeRigHints(w,h);
+    }
+    syncCues(Boolean(renderExhibit && (!launched || canOrbit)));
+    ctx.clearRect(0,0,w,h);
+    const styles = getComputedStyle(document.querySelector(".shell"));
+    const colors = ["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
+    ctx.fillStyle=chartInk.grid;
+    function path(model,end,color,dash,startTime=0,width=2,outline=false){
+      ctx.beginPath();
+      for(let i=0;i<=80;i++){
+        const pos=posAtTime(startTime+(end-startTime)*i/80,model);
+        const pt=project(pos.x,pos.y);
+        if(i===0)ctx.moveTo(pt.x,pt.y);else ctx.lineTo(pt.x,pt.y);
+      }
+      ctx.save();ctx.lineCap="round";ctx.lineJoin="round";ctx.setLineDash(dash);
+      if(outline){ctx.strokeStyle=chartInk.field;ctx.lineWidth=width+2;ctx.stroke();}
+      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.restore();
+    }
+    if(reference && launched)path(reference,Math.min(state.t,reference.T),chartInk.guide,[6,5]);
+
+    path(p,state.t,chartInk.trace,[],0,1.8,true);
+    if(launched){
+      ctx.save();
+      ctx.fillStyle='#ffe1a2';ctx.strokeStyle='#384344';ctx.lineWidth=1;
+      for(let t=.5;t<=state.t;t+=.5){
+        const sample=posAtTime(t,p),dot=project(sample.x,sample.y);
+        ctx.beginPath();ctx.arc(dot.x,dot.y,3,0,2*Math.PI);ctx.fill();ctx.stroke();
+      }
+      ctx.restore();
+    }
+    const fieldRadius=renderExhibit?Math.max(4,.235*scale):6;
+    if(launched && state.t>0 && state.t<p.T){
+      drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
+    }
+    renderExhibit?.clearSpeedSilhouette(ctx,w,h);
+    const x=toPxX(pos.x), y=toPxY(pos.y);
+    // A common speed scale makes all three vectors comparable throughout the flight.
+
+    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
   }
 
   function drawAngleChart(canvas, type) {
@@ -753,9 +1024,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   // ====== 更新按鈕狀態 ======
   function updatePlayButtons() {
+    refreshPicker();
     const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
     const next = calcPhysics(draft.theta,draft.v0,draft.y0,gravity);
-    btnLaunch.disabled = needsLaunch() ? next.T <= 0 : p.T <= 0;
+    btnLaunch.disabled = loadingScene || (needsLaunch() ? next.T <= 0 : p.T <= 0);
     const label = needsLaunch() ? labLanguage.pick("Launch","發射") : state.playing ? labLanguage.pick("Pause","暫停")
       : state.t >= p.T && p.T > 0 ? labLanguage.pick("Replay","重播")
       : state.t > 0 ? labLanguage.pick("Resume","繼續") : labLanguage.pick("Play","播放");
@@ -948,6 +1220,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
 
     const rawDt = (ts - lastTimestamp) / 1000;
+    renderExhibit?.observeFrame(rawDt*1000);
     lastTimestamp = ts;
 
     // Keep foreground playback on the simulation clock, even after a delayed frame.
@@ -1018,6 +1291,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function togglePauseResume() {
     const firing=needsLaunch() || (!state.playing && state.t >= calcPhysics(state.theta,state.v0,state.y0,gravity).T);
     if (firing) {
+      view.launchFrame=launched && renderExhibit ? renderExhibit.cameraFrame() : null;
+      resetView();
 
       clearImpact();
       stopAnimationLoop();
@@ -1135,6 +1410,81 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     updatePlayButtons();
     updateUI();
   }
+  let zoomFrame=0;
+  function zoomView(factor){
+    const next=Math.min(6,Math.max(.35,view.zoom*factor));
+    if(next===view.zoom)return;
+    view.active=true;
+    view.zoom=next;
+    if(!zoomFrame)zoomFrame=requestAnimationFrame(()=>{
+      zoomFrame=0;
+      updateUI();
+    });
+  }
+  function pinchDistance(){
+    const [a,b]=fingers.values();
+    return Math.hypot(a.x-b.x,a.y-b.y);
+  }
+  trajCanvas.addEventListener("wheel",event=>{
+    if(!canOrbit)return;
+    event.preventDefault();
+    // Precision trackpads deliver a stream of fractional wheel deltas.
+    const unit=event.deltaMode===1?16:event.deltaMode===2?trajCanvas.clientHeight:1;
+    const pixels=event.deltaY*unit;
+    const gain=event.ctrlKey?.004:.0013;
+    const change=Math.max(-.10,Math.min(.10,-pixels*gain));
+    zoomView(Math.exp(change));
+  },{passive:false});
+  function adjustFromPointer(drag,event){
+      const {key,coords,start,value}=drag,pt=coords(event.clientX,event.clientY);
+      if(pt){
+        if(key==='v0'){
+          const angle=draft.theta*Math.PI/180;
+          const along=(pt.horizontal-start.horizontal)*Math.cos(angle)+(pt.height-start.height)*Math.sin(angle);
+          changeSetting(sliderV0,Math.round(value+along/.16));
+          return;
+        }
+        const delta=key==='y0'?pt.height-start.height:((pt.angle-start.angle+540)%360)-180;
+        changeSetting(key==='y0'?sliderY0:sliderTheta,Math.round(value+delta));
+      }
+  }
+  function updateStationValue(){
+    const key=stationDrag?.key ?? stationHover;
+    stationValue.textContent=key?({theta:'θ '+draft.theta+'°',y0:'y₀ '+draft.y0+' m',v0:'v₀ '+draft.v0+' m/s'})[key]:'';
+    if(key)stationValue.style.color=renderExhibit.cueColors[key];
+  }
+  stationSurface.addEventListener('pointerdown',event=>{
+    if((launched && !canOrbit) || !event.isPrimary || event.button!==0)return;
+    const key=editTarget(event,true);
+    if(!key)return;
+    const coords=renderExhibit.dragCoordinates(true),start=coords(event.clientX,event.clientY);
+    if(!start)return;
+    stationDrag={id:event.pointerId,key,coords,start,value:draft[key]};
+    renderExhibit.stationPointer.value=event.pointerId;
+    stationSurface.setPointerCapture(event.pointerId);
+    event.preventDefault();updateStationValue();paintCues();
+  });
+  stationSurface.addEventListener('pointermove',event=>{
+    if(stationDrag?.id===event.pointerId){adjustFromPointer(stationDrag,event);updateStationValue();return;}
+    if((launched && !canOrbit) || event.pointerType==='touch')return;
+    const hit=editTarget(event,true);
+    if(hit!==stationHover){stationHover=hit;updateStationValue();paintCues();}
+    stationSurface.style.cursor=hit==='y0'?'ns-resize':hit?'grab':'';
+  });
+  stationSurface.addEventListener('lostpointercapture',()=>{
+    stationDrag=stationHover=null;renderExhibit.stationPointer.value=-1;updateStationValue();paintCues();
+  });
+  stationSurface.addEventListener('pointerleave',()=>{
+    if(stationHover){stationHover=null;updateStationValue();paintCues();}
+  });
+  const stationToggle=document.getElementById('toggleRigInset');
+  stationToggle.hidden=!renderExhibit;
+  stationToggle.addEventListener('click',()=>{
+    renderExhibit.stationOpen=document.getElementById('rigInset').hidden;
+    if(phoneView.matches && renderExhibit.stationOpen){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
+    stationHover=null;drawTrajectory();
+  });
+  stationLaunch.addEventListener('click',()=>btnLaunch.click());
   let graphPress;
   trajCanvas.addEventListener("pointerdown", event => {
     hideProbe();
@@ -1148,6 +1498,24 @@ window.addEventListener("lab-theme-change", refreshChartInk);
         event.preventDefault();
         return;
       }
+    }
+    if(event.button===0 && event.isPrimary && renderExhibit && !state.playing){
+      const key=editTarget(event);
+      if(key){
+        const coords=renderExhibit.dragCoordinates(),start=coords(event.clientX,event.clientY);
+        if(start){
+          modelDrag={id:event.pointerId,key,coords,start,value:draft[key]};
+          hoverCue=null;
+          paintCues();
+          placeRigHints(trajCanvas.clientWidth,trajCanvas.clientHeight);
+          trajCanvas.setPointerCapture(event.pointerId);event.preventDefault();return;
+        }
+      }
+    }
+    if(canOrbit && event.button===0){
+      fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      trajCanvas.setPointerCapture(event.pointerId);
+      return;
     }
     if (!event.isPrimary || event.button !== 0) return;
     graphPress = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false };
@@ -1173,19 +1541,52 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       }
       return;
     }
-    if(!event.buttons && event.pointerType!=="touch" && launched && !state.playing && state.t>=trajectoryView.p.T){
-      inspectFlight(event);
+    if(modelDrag && event.pointerId===modelDrag.id){
+      adjustFromPointer(modelDrag,event);
       return;
+    }
+    if(!event.buttons && event.pointerType!=="touch" && renderExhibit && !state.playing){
+      const hit=editTarget(event);
+      setHoverCue(hit);
+      if(hit)hideProbe();
+      trajCanvas.style.cursor=hit==='y0'?'ns-resize':hit?'grab':'';
+    }
+    const previous=fingers.get(event.pointerId);
+    if(previous){
+      const distance=fingers.size===2?pinchDistance():0;
+      fingers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+      if(distance>0){const next=pinchDistance();if(next>0)zoomView((next/distance)**.68);return;}
+      if(fingers.size===1){
+        view.active=true;
+        const turnLimit=Math.PI;
+        const deltaX=event.clientX-previous.x;
+        const deltaY=event.clientY-previous.y;
+        if(!deltaX && !deltaY)return;
+        const tiltPerPixel=Math.PI/(2*trajCanvas.clientHeight);
+        view.pitch=Math.max(-Math.PI/5,Math.min(Math.PI/18,view.pitch-deltaY*tiltPerPixel));
+        const radiansPerPixel=Math.PI/(3*trajCanvas.clientWidth);
+        view.yaw=Math.max(-turnLimit,Math.min(turnLimit,view.yaw-deltaX*radiansPerPixel));
+        updateUI();
+      }
+      return;
+    }
+    if(!hoverCue && !event.buttons && event.pointerType!=="touch" && trajectoryView && launched && !state.playing && state.t>=trajectoryView.p.T && trajectoryView.p.T>0){
+      inspectFlight(event);return;
     }
     if (graphPress?.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - graphPress.x, event.clientY - graphPress.y) >= 3) graphPress.dragging = true;
     if (graphPress.dragging && launched) seekTrajectory(event);
   });
-  trajCanvas.addEventListener("lostpointercapture",()=>{
-    sideDrag=null;
-    graphPress=null;
-  });
-  trajCanvas.addEventListener("pointerleave",hideProbe);
+  trajCanvas.addEventListener("lostpointercapture", event => { sideDrag=null;fingers.delete(event.pointerId);if(modelDrag?.id===event.pointerId){modelDrag=null;paintCues();}angleValue.hidden=true;graphPress=null; });
+
+  function setHoverCue(key){
+    if(hoverCue===key)return;
+    hoverCue=key;
+    paintCues();
+    placeRigHints(trajCanvas.clientWidth,trajCanvas.clientHeight);
+  }
+  trajCanvas.addEventListener("pointerleave",()=>{hideProbe();setHoverCue(null);trajCanvas.style.cursor='';});
+  window.addEventListener('blur',()=>setHoverCue(null));
 
   function bindAngleChartScrub(canvas) {
     let dragging = false;
@@ -1238,3 +1639,5 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   updatePlayButtons();
   updateUI();
+
+  chooseView(preference);

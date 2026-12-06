@@ -259,8 +259,14 @@ html.economy-render body{background:var(--ground)}
 html.economy-render .shell{box-shadow:none}
 #ballInset.is-over-ball{opacity:.24}
 
-#exhibitCanvas,#toggleRigInset{display:none!important}
-.full-view{order:2;margin-left:auto;color:var(--ink);font-weight:600;padding:8px}
+html:not([data-render="3d"]) :is(#exhibitCanvas,#toggleRigInset){display:none!important}
+.view-picker{margin-left:auto;display:flex;align-items:center;gap:3px}
+.view-picker button{min-width:44px;padding:4px 8px;font-size:14px}
+.view-picker [aria-pressed=true]{background:var(--selected);color:var(--on);border-color:var(--selected)}
+.view-picker button:disabled{cursor:default;opacity:.72}
+#viewStatus{font-size:12px;color:var(--muted);margin-right:4px}
+#viewStatus:empty{display:none}
+@media(max-width:480px){.range-scene .stage-heading{gap:3px}.stage-heading h2{font-size:16px}}
 main .observation .viewport{contain:layout paint;height:clamp(295px,42svh,490px)}
 .fine-settings{margin:0 0 8px}
 .fine-settings .fine-sliders{gap:4px 18px}
@@ -277,8 +283,9 @@ main .observation .viewport{contain:layout paint;height:clamp(295px,42svh,490px)
 body{background:var(--ground)}
 main .observation .viewport{isolation:isolate}
 
-main .observation .viewport::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#06132040,#03131bad)}
+html:not([data-render="3d"]) main .observation .viewport::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#06132040,#03131bad)}
 @media(max-height:520px) and (orientation:landscape){
   main .observation .viewport{height:clamp(205px,60svh,280px)}
   .range-scene{padding:5px}
 }
+.view-picker .auto-target{box-shadow:inset 0 -3px var(--selected)}
