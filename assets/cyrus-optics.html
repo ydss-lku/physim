@@ -167,6 +167,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{position:absolute
     <g id="annotations">
       <g id="angleMarks" display="none">
         <path id="iArc" stroke="#ffdf79"/><path id="rArc" stroke="#83e4ff"/>
+        <path id="iLeader" stroke="#ffdf79" opacity=".7"/><path id="rLeader" stroke="#83e4ff" opacity=".7"/>
         <text id="iRead" fill="#ffdf79"/><text id="rRead" fill="#83e4ff"/>
       </g>
       <text id="incomingLabel">Incident ray</text><text id="outgoingLabel">Reflected ray</text>
@@ -657,8 +658,9 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{position:absolute
         const N=[nx*side,ny*side];
         const lift=elevation(-Math.sin(pitch));
         const T=sin>1e-7?[(-dx*cos+lift.x-N[0]*Math.cos(theta))/sin,(-dy*cos+lift.y-N[1]*Math.cos(theta))/sin]:[N[1],-N[0]];
-        const scale=Math.hypot(matrix.a,matrix.b)||1;
-        const baseRadius=Math.min(54,Math.max(15,Math.hypot(P.x-A.x,P.y-A.y)*.60));
+        // In 3D measure in apparatus coordinates, independent of camera foreshortening.
+        const scale=spatial?1:Math.hypot(matrix.a,matrix.b)||1;
+        const baseRadius=spatial?Math.min(46,Math.max(8,optics.beamLength*.58)):Math.min(54,Math.max(15,Math.hypot(P.x-A.x,P.y-A.y)*.60));
         for(const [id,sign] of [['i',1],['r',-1]]){
           const radius=id==='i'?baseRadius:baseRadius*1.15;
           function at(a,r){
@@ -669,7 +671,17 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{position:absolute
           const path=Array.from({length:29},(_,k)=>at(theta*k/28,radius));
           byId(id+'Arc').setAttribute('d','M'+path.join(' L'));
           const choices=[];
-          for(const r of [baseRadius+24,baseRadius+29,baseRadius+43,baseRadius+60,112,132,155,180]){
+          const leader=byId(id+'Leader');
+          leader.setAttribute('d','');
+          if(spatial){
+            const [ax,ay]=at(theta/2,radius);
+            const [bx,by]=at(theta/2,radius+23);
+            // Keep the two upright readings distinct even when viewed edge-on.
+            const separation=small?11:14;
+            const [,midY]=at(0,Math.cos(theta/2)*(baseRadius*1.075+23));
+            choices.push([bx,midY-sign*separation]);
+            leader.setAttribute('d','M'+ax+' '+ay+' L'+choices[0].join(' '));
+          }else for(const r of [baseRadius+24,baseRadius+29,baseRadius+43,baseRadius+60,112,132,155,180]){
             for(const a of [theta/2,Math.max(theta/2,.52),.84,1.05,1.23,1.37])choices.push(at(a,r));
           }
           put(id+'Read',id+' = '+(theta*180/Math.PI).toFixed(1)+'°',small?14:17,choices);
@@ -853,7 +865,7 @@ main.image-side:not([data-topic="refraction"]) #imageSideLabel{position:absolute
         }
       }
 
-      optics={theta:Math.acos(Math.min(1,Math.abs(dot)*Math.cos(pitch))),nx,ny,side:dot>0?-1:1,dx,dy,pitch};
+      optics={beamLength:length/Math.cos(pitch),theta:Math.acos(Math.min(1,Math.abs(dot)*Math.cos(pitch))),nx,ny,side:dot>0?-1:1,dx,dy,pitch};
       layoutLabels();
       byId('heightEdges').setAttribute('d',spatial?guides.join(' '):'');
       cancelAnimationFrame(frame);
