@@ -251,10 +251,17 @@ function toggleBurner(){
  if(broken||(recovery&&!heat))return;
  fastCooling=false;
  heat=!heat;
- if(heat)granulesLocked=true;
+ if(heat){
+  granulesLocked=true;
+  granuleAttempt=false;
+  hotDisconnectAttempt=false;
+ }
+ fast=false;
 }
 $('granules').onclick=()=>{
  if(granulesLocked){granuleAttempt=true;return}
+ granuleAttempt=false;
+ readyUntil=0;
  useGranules=!useGranules;
  granules.forEach(chip=>chip.visible=useGranules);
  $('granules').setAttribute('aria-pressed',String(useGranules));
@@ -544,6 +551,8 @@ function connect(key){
  }
  if(key!=='free'&&occupied>=0)connections[occupied]='free';
  if(selected===slippedEnd)slippedEnd=-1;
+ readyPending=false;readyUntil=0;
+ hotDisconnectAttempt=false;
  connections[selected]=key;hose(0);hose(1);choose(-1);return true;
 }
 hose(0);hose(1);
@@ -570,13 +579,16 @@ function trace(key){
  if(taps.includes(dest))return {tapLoop:true};
  const other=dest==='low'?'high':'low',exit=ends.indexOf(other);
  if(exit>=0&&taps.includes(ends[exit^1]))return {blocked:true,feed:dest};
- if(dest==='low'&&jacketClip.constant<c1IntakeHeight)return {inlet:dest,drain:exit>=0&&ends[exit^1]==='sink'};
+ if(dest==='low'&&jacketClip.constant<c1IntakeHeight){
+  const drain=exit>=0&&ends[exit^1]==='sink';
+  return {inlet:dest,drain,openReturn:!drain};
+ }
  return {inlet:dest,hoseStart:exit>=0?exit:undefined,openPort:exit<0?other:null,out:exit<0?ports[other]:point(exit^1),drain:exit>=0&&ends[exit^1]==='sink'};
 }
-function drawHoseFlow(start,age){
+function drawHoseFlow(start,age,primed=false){
  const n=Math.floor(start/2);
    const transit=hoses[n].geometry.parameters.path.getLength()/3.8;
-   const front=Math.min(48,Math.floor(48*age/transit));
+   const front=primed?48:Math.min(48,Math.floor(48*age/transit));
    const reversed=start%2===1;
    const draw=(mesh,first,count)=>{
     mesh.visible=count>0;
@@ -604,6 +616,30 @@ function updateSupply(key,i,dt){
  }
 }
 const streams=taps.map(()=>({jet:rod(vec(0,0,0),vec(0,1,0),.044,water,.82),puddle:ball(vec(0,.012,1.7),1,water,.56),size:0,route:null,age:0}));
+// A valve can stop the supply, but cannot recall a jet already in the air.
+const fallingJets=[];
+function advanceFallingJets(dt){
+ for(let i=fallingJets.length-1;i>=0;i--){
+  const d=fallingJets[i];
+  d.age+=dt;
+  const bottom=Math.min(d.height,4.9*(d.head+d.age)**2);
+  const top=Math.min(d.height,4.9*d.age**2);
+  d.mesh.position.copy(d.out);d.mesh.position.y-=(bottom+top)/2;
+  d.mesh.scale.y=bottom-top;
+  if(bottom>=d.height&&!d.hit){
+   d.hit=true;
+   if(!d.sink){
+    const s=d.stream;
+    s.size=Math.max(.08,s.size);
+    s.puddle.position.set(d.out.x,.016,d.out.z);
+    s.puddle.scale.set(s.size,.012,s.size*.65);
+    s.puddle.visible=true;
+    beginLeakRecovery();
+   }
+  }
+  if(top>=d.height){scene.remove(d.mesh);fallingJets.splice(i,1)}
+ }
+}
 // Each stopped return flow leaves a finite slug, including any water already in free fall.
 const drainingReturns=[];
 function releaseReturn(start,age){
@@ -678,7 +714,10 @@ let fastCooling=false,coolingStart=null,readyPending=false,readyUntil=0;
 function coolingWait(){
  return !heat&&!broken&&!recovery&&hosesLockedByHeat();
 }
-$('coolWait').onclick=()=>{if(coolingWait())fastCooling=!fastCooling};
+$('coolWait').onclick=()=>{
+ if(recovery==='drain'&&!heat)fast=!fast;
+ else if(coolingWait())fastCooling=!fastCooling;
+};
 let nextBump=1.6,burstAge=1,granuleAttempt=false,bumped=false;
 const splash=Array.from({length:5},()=>ball(flask.clone(),.023,water,.86));
 const bubbles=Array.from({length:6},()=>ball(flask.clone(),.034,0xe1f8fb,.75));
@@ -720,7 +759,21 @@ function moveCarryover(dt){
   if(f>=1){mixReceiver(slug.volume,(temp+equipmentHeat.tip)/2);dist+=slug.volume;sampleSaltMg+=slug.salt;inFlight=null;brineSlug.visible=false;saveReceiver()}
  }
 }
-$('add').onclick=()=>{if(!charge&&!heat&&Math.max(temp,baseTemperature)<40){charge=50;flaskSaltMg+=1750}};
+// Each run has a 50 mL charge. Keep its sample until the student swaps beakers.
+function canRefill(){
+ return !broken&&!recovery&&!charge&&!hosesLockedByHeat()&&!inFlight&&fallAge===null;
+}
+$('replaceReceiver').onclick=()=>{
+ if(!canRefill()||!dist)return;
+ dist=0;sampleSaltMg=0;sampleTemperature=22;
+ arrivalTimes.length=0;
+ saveReceiver();
+};
+$('add').onclick=()=>{
+ if(!canRefill()||dist)return;
+ charge=50;flaskSaltMg+=1750;
+ readyUntil=0;
+};
 $('incident').addEventListener('cancel',e=>e.preventDefault());
 $('restartIncident').onclick=()=>location.reload();
 // Select the loose joint once, when the blocked circuit fails.
@@ -733,23 +786,32 @@ function advanceBlockedCircuit(dt){
  slippedPosition=ports[failedJoint].clone().add(vec(.22,-.13,.35));slippedEnd=end;
  connections[end]='free';blockedTime=0;hose(Math.floor(end/2));
 }
-// Gravity drainage from an exposed lower socket, independent of the tap-fed jets.
+// A primed C2 hose drains at its far end. Only water landing on the bench needs wiping.
 const jacketDrain={
  jet:rod(vec(0,0,0),vec(0,1,0),.052,water,.85),
  puddle:ball(vec(0,.016,0),1,water,.56),size:0,landed:0,packets:[],age:0
 };
-function drainLowerSocket(dt){
- const d=jacketDrain,out=ports.low,height=out.y-.025;
+let drainTime=0;
+function drainLowerSocket(dt,draining){
+ drainTime+=dt;
+ const d=jacketDrain,start=connections.indexOf('low');
+ const sink=start>=0&&connections[start^1]==='sink';
+ const out=start<0?ports.low:point(start^1);
+ const height=Math.max(.02,out.y-(sink?-.47:.025));
  const flight=Math.sqrt(height/4.9);
- const pouring=!openTaps.size&&!connections.includes('low')&&fill>0;
+ const pouring=draining&&fill>0;
  if(pouring){
+  if(start>=0)drawHoseFlow(start,drainTime,true);
   // A finite drawdown: discharge slows with the square root of remaining head.
   const next=Math.max(0,Math.sqrt(fill)-.17*dt)**2;
-  d.packets.push({at:clock,amount:fill-next});
+  d.packets.push({at:drainTime,flight,amount:fill-next,out,sink});
   fill=next;
  }
- while(d.packets.length&&clock-d.packets[0].at>=flight){
-  d.landed+=d.packets.shift().amount;
+ while(d.packets.length&&drainTime-d.packets[0].at>=d.packets[0].flight){
+  const packet=d.packets.shift();
+  if(packet.sink)continue;
+  d.puddle.position.set(packet.out.x,.016,packet.out.z);
+  d.landed+=packet.amount;
   d.size=Math.sqrt(d.landed);
   if(!recovery){
    recovery=openTaps.size?'stop':'drain';choose(-1);
@@ -757,30 +819,32 @@ function drainLowerSocket(dt){
   }
  }
  if(pouring)d.age+=dt;
- const bottom=Math.min(height,4.9*d.age*d.age);
- const top=pouring?0:d.packets.length?Math.min(height,4.9*(clock-d.packets[d.packets.length-1].at)**2):height;
+ const tail=d.packets.at(-1);
+ const span=pouring||!tail?height:4.9*tail.flight**2;
+ const bottom=Math.min(span,4.9*d.age*d.age);
+ const top=pouring?0:tail?Math.min(span,4.9*(drainTime-tail.at)**2):span;
  d.jet.visible=bottom>top;
  if(d.jet.visible){
   const radius=.12+.88*Math.sqrt(fill);
   d.jet.scale.set(radius,bottom-top,radius);
-  d.jet.position.copy(out);d.jet.position.y-=(bottom+top)/2;
+  d.jet.position.copy(pouring?out:tail.out);d.jet.position.y-=(bottom+top)/2;
  }else if(!pouring)d.age=0;
  d.puddle.visible=d.size>0;
- d.puddle.position.set(out.x,.016,out.z);
  d.puddle.scale.set(d.size,.012,d.size*.65);
- if(recovery==='drain'&&!heat&&!pouring&&!d.packets.length){
+ if(recovery==='drain'&&!heat&&!pouring&&!d.packets.length&&!fallingJets.length){
   recovery='wipe';startWiping();
  }
 }
 function beginLeakRecovery(){
  if(recovery)return;
- recovery='stop';choose(-1);
+ recovery=openTaps.size?'stop':'drain';choose(-1);
  for(const btn of endButtons)btn.disabled=true;
 }
 function toggleWater(key){
  if(recovery&&!openTaps.has(key))return;
  if(openTaps.has(key)){openTaps.delete(key)}else openTaps.add(key);
- if(recovery==='stop'&&!openTaps.size){recovery='drain'}
+ if(recovery==='stop'&&!openTaps.size)recovery='drain';
+ if(openTaps.size)readyUntil=0;
 
 }
 taps.forEach(key=>$(key).onclick=()=>toggleWater(key));
@@ -821,10 +885,16 @@ function finishWiping(){
  recovery='';
  for(const btn of endButtons)btn.disabled=false;
  choose(-1);
- setHint('枱面抹乾喇，檢查喉頭，改好接駁先再開水。');
+ if(hosesLockedByHeat())hotDisconnectAttempt=true;
+ else setHint('枱面抹乾喇，檢查喉頭，改好接駁先再開水。');
 };
 $('heat').onclick=toggleBurner;
-$('stopForWipe').onclick=()=>{if(heat)toggleBurner()};
+$('stopForWipe').onclick=()=>{
+ const key=$('stopForWipe').dataset.tap;
+ if(key){
+  if(openTaps.has(key))toggleWater(key);
+ }else if(heat)toggleBurner();
+};
 $('eye').onclick=()=>{thermal=!thermal;$('lens').hidden=$('scale').hidden=!thermal};
 $('reset').onclick=()=>location.reload();
 const canvas=renderer.domElement,picker=new T.Raycaster(),pointers=new Map();
@@ -1132,6 +1202,71 @@ function placeMarkers(w,h){
  }
  if(showNames)placeNames(w,h,$('view').classList.contains('unlabelled')?[]:placed);
 }
+// Read the current controls and water paths after this frame's spills and impacts.
+function updateTeacher(paths){
+ const running=taps.filter(k=>openTaps.has(k));
+ const firstTap=predicate=>running.find(k=>predicate(paths[taps.indexOf(k)]));
+ const leak=firstTap(path=>path.out&&!path.drain);
+ const openReturn=firstTap(path=>path.openReturn);
+ const blocked=firstTap(path=>path.blocked||path.tapLoop);
+ const unused=firstTap(path=>path.drain&&!path.inlet);
+ const reverse=taps.find((k,i)=>paths[i].inlet==='high'&&paths[i].drain);
+ const hasHose=connections.some(k=>k!=='free'&&k!=='sink');
+ const locked=hosesLockedByHeat();
+ let requestedTap=null;
+ function close(reason,k){
+  requestedTap=k;
+  return teacherLine(reason,k==='tap'?'T1':'T2');
+ }
+ if(!locked)hotDisconnectAttempt=false;
+
+ $('heat').disabled=Boolean(recovery&&!heat);
+
+ function nextAction(){
+  if(broken)return '';
+  if(heat&&!charge)return teacherLine(flaskSaltMg?'dry':'empty');
+  if(heat&&charge<=2.001)return teacherLine('almostDry');
+  if(heat&&bumped)return teacherLine('bumping');
+  if(recovery==='wipe')return teacherLine('wipe');
+  if(recovery==='drain')return teacherLine(heat?'flame':'drain');
+  if(recovery==='stop')return close(leak?'leak':'close',leak||running[0]);
+  if(blocked)return close('blocked',blocked);
+  if(leak)return close('openEnd',leak);
+  if(openReturn)return close('openEnd',openReturn);
+  if(heat&&!firstTap(path=>path.inlet))return teacherLine(fill>.01?'stopped':'noWater');
+  if(heat&&(hotDisconnectAttempt||granuleAttempt||reverse))return teacherLine('flame');
+  if(reverse&&openTaps.has(reverse))return close('reverseOn',reverse);
+  if(unused)return close('waste',unused);
+  if(locked&&granuleAttempt)return teacherLine('waitChips');
+  if(locked&&(hotDisconnectAttempt||reverse))return teacherLine('waitGlass');
+  if(readyPending&&!granuleAttempt&&hasHose&&running.length)return close('close',running[0]);
+  if(reverse&&!readyPending&&clock>=readyUntil)return teacherLine('reverseOff');
+  return '';
+ }
+ const action=nextAction();
+ // Keep the requested control reachable even when the phone toolbar is folded.
+ const folded=labView.classList.contains('controls-folded');
+ const shortcut=$('stopForWipe');
+ const needsStop=heat&&action&&!requestedTap;
+ shortcut.hidden=!(needsStop&&(recovery==='drain'||folded))&&!(folded&&requestedTap);
+ shortcut.dataset.tap=requestedTap||'';
+ if(!shortcut.hidden)liveText('stopForWipe',labText(requestedTap?'閂 '+(requestedTap==='tap'?'T1':'T2'):'熄火'));
+ $('replaceReceiver').hidden=!canRefill()||!dist||!shortcut.hidden;
+
+ if(readyPending&&!action&&!locked&&!recovery&&!broken){
+  readyPending=false;
+  readyUntil=clock+5;
+ }
+ let notice='';
+ if(!action&&clock<readyUntil&&!locked&&!recovery&&!broken){
+  if(granuleAttempt)notice=teacherLine(useGranules?'removeChips':'addChips');
+  else if(hasHose&&!running.length)notice=labText('而家可以拆喉喇！');
+ }
+ if(!locked&&!readyPending&&clock>=readyUntil)granuleAttempt=false;
+ liveText('coolReady',notice);
+ $('warn').hidden=!action;
+ liveText('warn',action?'⚠ '+action:'');
+}
 let last=performance.now(),clock=0,oldMode=null;
 function frame(now){
  const dt=Math.min(.12,(now-last)/1000);last=now;clock+=dt;
@@ -1143,17 +1278,20 @@ function frame(now){
  // For downward flow the lower outlet drains the jacket while a film also wets its wall.
  const lowerPool=(lowerSocket.y+outerR-jacketBottom)/(jacketTop-jacketBottom);
  const targetFill=feeds.some(p=>p.blocked)||flow==='low'?1:flow?lowerPool:retainedJacketLevel();
- if(openTaps.size||connections.includes('low'))fill+=(targetFill-fill)*(1-Math.exp(-dt*1.5));
- drainLowerSocket(dt);
+ // Only a feed reaching this jacket can displace the free C2 drain.
+ const draining=!flow&&canDrainPort('low');
+ if(!draining)fill+=(targetFill-fill)*(1-Math.exp(-dt*1.5));
+ const speedDrain=recovery==='drain'&&!heat&&fast;
+ drainLowerSocket(speedDrain?dt*8:dt,draining);
  updateCoolant(fill);
  const paths=taps.map(trace);
 
- const canAdvance=heat;
+ const canAdvance=heat||recovery==='drain';
  if(!canAdvance)fast=false;
  if(heat||broken||recovery){coolingStart=null;readyPending=false;readyUntil=0}
  if(coolingWait()&&coolingStart===null)coolingStart=lockTemperature();
  if(!coolingWait())fastCooling=false;
- const elapsed=dt*(fast||fastCooling?8:1);
+ const elapsed=dt*((heat&&fast)||fastCooling?8:1);
  // Classroom model at atmospheric pressure; ignore the small boiling-point elevation.
  if(heat&&charge)temp=Math.min(100,temp+elapsed*1.4);
  else temp+=(22-temp)*(1-Math.exp(-elapsed*.055));
@@ -1191,11 +1329,18 @@ function frame(now){
    progress.value=range>0?Math.min(.999,Math.max(0,(coolingStart-lockTemperature())/range)):0;
   }
  }
+ const drainWait=recovery==='drain'&&!heat;
+ if(drainWait){
+  waitButton.hidden=!labView.classList.contains('controls-folded');
+  progress.hidden=true;
+ }else progress.hidden=false;
+ $('coolPanel').classList.toggle('drain-wait',drainWait);
  $('coolPanel').hidden=waitButton.hidden;
  progress.setAttribute('aria-label',labText('冷卻進度'));
  if(waitButton.hidden)fastCooling=false;
- waitButton.setAttribute('aria-pressed',String(fastCooling));
- liveText('coolWait',labText(fastCooling?'冷卻中 · 8×（回復正常速度）':'等儀器冷卻 · 快轉 8×'));
+ waitButton.setAttribute('aria-pressed',String(drainWait?fast:fastCooling));
+ if(drainWait)liveText('coolWait',labText(fast?'回復正常速度':'快轉八倍'));
+ else liveText('coolWait',labText(fastCooling?'冷卻中 · 8×（回復正常速度）':'等儀器冷卻 · 快轉 8×'));
  $('fast').disabled=!canAdvance;$('fast').setAttribute('aria-pressed',String(fast));
  iconButton($('fast'),'fast',fast?'回復正常速度':'快轉八倍',fast?'1×':'8×');
  const columnBottom=3.23+lift,columnLength=thermometerTopY-.14-3.23;
@@ -1244,37 +1389,7 @@ function frame(now){
  });
  moveCarryover(dt);
  if(!heat)bumped=false;
- if(!heat&&temp<40){granulesLocked=false;granuleAttempt=false}
- const running=taps.filter(k=>openTaps.has(k));
- const runningWith=predicate=>running.find(k=>predicate(paths[taps.indexOf(k)]));
- const leaking=runningWith(p=>p.out&&!p.drain);
- const label=k=>names[k].split(' ')[0];
- const reverse=taps.find((k,i)=>paths[i].inlet==='high'&&paths[i].drain);
- const loop=runningWith(p=>p.tapLoop);
- if(!hosesLockedByHeat())hotDisconnectAttempt=false;
- const needsFlameOff=recovery==='drain'&&heat;
- $('stopForWipe').hidden=!needsFlameOff;
- $('heat').disabled=Boolean(recovery&&!heat);
- let instruction='';
- if(recovery==='stop'){
-  instruction=leaking?teacherLine('leak'):teacherLine('otherTap');
- }else if(needsFlameOff)instruction=teacherLine('flame');
- else if(blockedTime>0)instruction=teacherLine('blocked');
- else if(recovery==='wipe')instruction=teacherLine('wipe');
- else if(heat&&!charge)instruction=teacherLine(flaskSaltMg>0?'dry':'empty');
- else if(heat&&charge<=2.001)instruction=teacherLine('almostDry');
- else if(heat&&!flow&&!taps.some((k,i)=>openTaps.has(k)&&paths[i].inlet))instruction=teacherLine('noWater');
- else if(heat&&bumped)instruction=teacherLine('bumping');
- else if(hotDisconnectAttempt)instruction=teacherLine('hotReverse');
- else if(granuleAttempt&&heat)instruction=teacherLine('flame');
- else if(loop)instruction=teacherLine('loop');
-
- else if(reverse && hosesLockedByHeat())instruction=teacherLine('hotReverse');
- else if(runningWith(p=>p.out&&p.drain&&!p.inlet))instruction=teacherLine('waste');
- else if(reverse){
-  if(openTaps.has(reverse))instruction=teacherLine('reverseOn');
-  else instruction=teacherLine('reverseOff');
- }
+ if(!hosesLockedByHeat())granulesLocked=false;
  taps.forEach((k,i)=>{
  const on=openTaps.has(k),btn=$(k);btn.disabled=Boolean(recovery&&!on);iconButton(btn,'tap',(on?'閂 ':'開 ')+'T'+(i+1),'T'+(i+1));
  btn.setAttribute('aria-pressed',on);waterHandles[i].rotation.y=on?Math.PI/2:0;
@@ -1282,17 +1397,11 @@ function frame(now){
  // One smooth brightening and fading cycle every two real seconds, even on fast forward.
  valveOutlineMaterial.opacity=reducedValveMotion.matches ? .75 : .12+.86*(1-Math.cos(now*Math.PI/1000))/2;
  waterOutlines.forEach((outline,i)=>{outline.visible=!$(taps[i]).disabled});
- const canAnnounce=!heat&&!broken&&!recovery&&!hosesLockedByHeat()&&!openTaps.size;
- if(canAnnounce&&(readyPending||clock<readyUntil)&&instruction===teacherLine('reverseOff'))instruction='';
- if(readyPending&&canAnnounce&&!instruction){readyUntil=clock+5;readyPending=false}
- const ready=canAnnounce&&!instruction&&clock<readyUntil;
- liveText('coolReady',ready?labText('而家可以拆喉喇！'):'');
- const speech=instruction?'⚠ '+instruction:'';
- if($('warn').textContent!==speech){$('warn').hidden=!speech;$('warn').textContent=speech}
-
  liveText('read',labText('收集到嘅蒸餾水　')+dist.toFixed(2)+' mL · '+(arrivalTimes.length*2)+' '+labText('滴／分鐘'));
  for(const [id,state,on,off] of [['heat',heat,'熄火','開火'],['eye',thermal,'除低熱像眼鏡','戴上熱像眼鏡']]){const el=$(id);iconButton(el,id,state?on:off);el.setAttribute('aria-pressed',state)}
- $('add').disabled=charge>0||heat||Math.max(temp,baseTemperature)>=40;
+ $('add').disabled=!canRefill()||dist>0;
+
+ liveText('replaceReceiver',labText('換空燒杯'));
  const targetAngle=heat?0:Math.PI/2;
  handle.rotation.y+=Math.sign(targetAngle-handle.rotation.y)*Math.min(Math.abs(targetAngle-handle.rotation.y),dt*Math.PI*2);
  flame.visible=heat;flameCore.visible=heat&&!thermal;updateBrine(charge,surge);
@@ -1305,7 +1414,14 @@ function frame(now){
   const route=active?[p.inlet,start,p.openPort,p.looseEnd,p.out.x,p.out.y,p.out.z,failedJoint].join('|'):null;
   const newRoute=route!==stream.route;
   if(newRoute){
-   if(stream.returnStart!=null&&stream.age>0&&connections[stream.returnStart]===stream.returnPort&&connections[stream.returnStart^1]==='sink')releaseReturn(stream.returnStart,stream.age);
+   const returnIntact=stream.returnStart!=null&&stream.age>0&&connections[stream.returnStart]===stream.returnPort&&connections[stream.returnStart^1]==='sink';
+   // The intact hose animation includes its own falling tail at the sink.
+   if(returnIntact)releaseReturn(stream.returnStart,stream.age);
+   else if(stream.air){
+    const mesh=jet.clone();
+    scene.add(mesh);
+    fallingJets.push({...stream.air,stream,mesh,age:0});
+   }
    stream.age=0;stream.route=route;
    stream.returnStart=active&&p.inlet&&p.drain?start:null;
    stream.returnPort=connections[start];
@@ -1334,6 +1450,7 @@ function frame(now){
   if(plume.visible)plume.geometry.setDrawRange(0,48*Math.min(40,Math.floor(40*age/flight)));
   const falling=Math.min(height,4.9*age*age);
   jet.visible=age>0&&!spurting;
+  stream.air=jet.visible?{out:p.out,height,head:age,hit:age>=flight,sink:p.drain}:null;
   if(jet.visible){jet.scale.y=falling;jet.position.copy(p.out);jet.position.y-=falling/2}
   spray[i].forEach((drop,j)=>{
    const launched=age-j*flight/20;
@@ -1351,7 +1468,9 @@ function frame(now){
   }else if(!recovery)stream.size=Math.max(0,stream.size-dt*.035);
   puddle.visible=stream.size>.01;puddle.position.y=.016;puddle.scale.set(stream.size,.012,stream.size*.65);
  });
+ advanceFallingJets(dt);
  advanceDrains(dt);
+ updateTeacher(paths);
  if(oldMode!==thermal){for(const {obj,color} of surfaces){if(thermal)tint(obj.material,22);else obj.material.color.set(color)}oldMode=thermal}
 
  glassReflectance.value=thermal?0:1;
@@ -1388,7 +1507,8 @@ function frame(now){
  const w=canvas.clientWidth,h=canvas.clientHeight;if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
  camera.setViewOffset(w,h,-panX*w,-panY*h,w,h);
  const closeThermal=thermal&&!inspectCondenser;
- const distance=Math.max(closeThermal?7.6:11.8,(closeThermal?6.3:10.8)/(.57*camera.aspect))/zoom;
+ const benchWidth=10.8+2*T.MathUtils.clamp((1.8-camera.aspect)/.6,0,1);
+ const distance=Math.max(closeThermal?7.6:11.8,(closeThermal?6.3:benchWidth)/(.57*camera.aspect))/zoom;
  const angle=thermal?yaw*.7:yaw,tilt=thermal?Math.min(.43,pitch):pitch;
  const targetX=inspectCondenser?(high.x+low.x)/2:.55;
  const targetY=inspectCondenser?(high.y+low.y)/2:thermal?1.7:2.12;
