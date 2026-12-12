@@ -29,6 +29,7 @@ const teacherLines = {
   leak: ["同學！漏水喇，閂返 {tap}！","There's a leak! Turn off {tap}!"],
   close: ["同學！閂返 {tap} 先！","Turn off {tap} first!"],
   blocked: ["同學！啲水冇出路，閂返 {tap}！","The water has no outlet. Turn off {tap}!"],
+  loop: ["閂返 {tap}！同學！喺實驗室唔准玩水！如果你再玩水，培育組老師會同你跟進一下！","Turn off {tap}! No playing with water in the lab! If you do it again, the PC Team will follow up with you!"],
   openEnd: ["同學！出水口未接去鋅盆，閂返 {tap}！","The outlet is open to the bench. Turn off {tap}!"],
   waste: ["同學！唔好浪費食水，閂返 {tap}！","Don't waste water! Turn off {tap}!"],
   noWater: ["同學！冷凝管未有水流過，熄火先！","No cooling water is flowing. Turn off the burner!"],

@@ -1208,7 +1208,8 @@ function updateTeacher(paths){
  const firstTap=predicate=>running.find(k=>predicate(paths[taps.indexOf(k)]));
  const leak=firstTap(path=>path.out&&!path.drain);
  const openReturn=firstTap(path=>path.openReturn);
- const blocked=firstTap(path=>path.blocked||path.tapLoop);
+ const blocked=firstTap(path=>path.blocked);
+ const loop=firstTap(path=>path.tapLoop);
  const unused=firstTap(path=>path.drain&&!path.inlet);
  const reverse=taps.find((k,i)=>paths[i].inlet==='high'&&paths[i].drain);
  const hasHose=connections.some(k=>k!=='free'&&k!=='sink');
@@ -1234,6 +1235,7 @@ function updateTeacher(paths){
   if(leak)return close('openEnd',leak);
   if(openReturn)return close('openEnd',openReturn);
   if(heat&&!firstTap(path=>path.inlet))return teacherLine(fill>.01?'stopped':'noWater');
+  if(loop)return close('loop',loop);
   if(heat&&(hotDisconnectAttempt||granuleAttempt||reverse))return teacherLine('flame');
   if(reverse&&openTaps.has(reverse))return close('reverseOn',reverse);
   if(unused)return close('waste',unused);
