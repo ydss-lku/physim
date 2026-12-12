@@ -1,11 +1,9 @@
-// Orthographic exhibit scene. The flight plane z=0 maps directly to the measurement overlay.
+// Perspective exhibit and its shared projection for the measurement overlay.
 function createProjectileExhibit(canvas) {
   const T = window.THREE;
   const phoneView=matchMedia("(max-width: 640px), (max-height: 520px) and (pointer: coarse)");
   const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:!phoneView.matches});
   renderer.setClearColor(0,0);
-  renderer.shadowMap.enabled = false;
-  renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   const scene = new T.Scene();
@@ -35,7 +33,7 @@ function createProjectileExhibit(canvas) {
   const teal=metal(0x178a91,.48,.31);
   function part(parent,geometry,material,x=0,y=0,z=0){
     const obj=new T.Mesh(geometry,material);
-    obj.position.set(x,y,z); obj.castShadow=true; obj.receiveShadow=true; parent.add(obj);
+    obj.position.set(x,y,z); parent.add(obj);
     return obj;
   }
   function cylinder(parent,r1,r2,len,material,x,y,z){
@@ -82,7 +80,7 @@ function createProjectileExhibit(canvas) {
         emissive:tint,emissiveIntensity:.08,transparent:true,opacity:.72,depthWrite:true,
         polygonOffset:true,polygonOffsetFactor:-2}));
     }
-    mesh.material=previewMaterials.get(mesh.material);mesh.castShadow=false;mesh.receiveShadow=false;
+    mesh.material=previewMaterials.get(mesh.material);
   });
   const pendingPlatform=createLaunchLift(T,true);
   const pendingSetup=new T.Group();pendingSetup.add(pendingRig,pendingPlatform);scene.add(pendingSetup);
@@ -126,38 +124,13 @@ function createProjectileExhibit(canvas) {
   }
   const insert=part(ball,new T.TorusGeometry(1,.036,5,32),enamel);insert.rotation.x=Math.PI/2;
   const key=new T.DirectionalLight(0xffd3a3,2.45);
-  key.position.set(-260,420,340); key.castShadow=true;
-  Object.assign(key.shadow.camera,{left:-450,right:450,top:350,bottom:-350,near:1,far:1200});
-  key.shadow.mapSize.setScalar(phoneView.matches?512:1024);key.shadow.normalBias=.4;scene.add(key);
+  scene.add(key);
   scene.add(new T.HemisphereLight(0xc4deef,0x645444,.84));
   const rim=new T.DirectionalLight(0xafcfe4,.94);rim.position.set(140,180,-250);scene.add(rim);
   const sunOffset=new T.Vector3(-38,34,-49);scene.add(key.target);
   const placeHarbour=createHarbour(T,scene);
   const updateEarth=createEarthCut(T,scene);
   let previousWidth=0, previousHeight=0, previousRatio=0;
-  let cachedAngle, bounds;
-  function cannonBounds(theta){
-    if(theta===cachedAngle) return bounds;
-    const angle=theta*Math.PI/180;
-    barrel.rotation.z=angle;
-    rig.position.set(-1.86*Math.cos(angle),-1.86*Math.sin(angle),0);
-    rig.scale.setScalar(1);
-    rig.updateMatrixWorld(true);
-    bounds={left:Infinity,right:-Infinity,bottom:Infinity,top:-Infinity};
-    const point=new T.Vector3();
-    rig.traverse(mesh=>{
-      if(!mesh.isMesh)return;
-      const vertices=mesh.geometry.attributes.position;
-      for(let i=0;i<vertices.count;i++){
-        point.fromBufferAttribute(vertices,i).applyMatrix4(mesh.matrixWorld);
-        const x=point.x-.48*point.z, y=point.y-.12*point.z;
-        bounds.left=Math.min(bounds.left,x);bounds.right=Math.max(bounds.right,x);
-        bounds.bottom=Math.min(bounds.bottom,y);bounds.top=Math.max(bounds.top,y);
-      }
-    });
-    cachedAngle=theta;
-    return bounds;
-  }
   // Reuse camera-facing particles in both views, anchored to the contact point.
   const burst=new T.Group();scene.add(burst);burst.visible=false;
   function puffTexture(smoke){
@@ -205,45 +178,6 @@ function createProjectileExhibit(canvas) {
   const chips=Array.from({length:11},(_,i)=>{
     const chip=new T.Mesh(chipShape,chipMaterials[i%3]);splinters.add(chip);return chip;
   });
-  // Use the original three-frame, direction-specific Pompom artwork from Spelling Bee-ker.
-  const fetchEnabled=false;
-  const catMaps=(fetchEnabled?['pompom-walk.webp','pompom-walk-left.webp']:[]).map(name=>{
-    const texture=new T.TextureLoader().load('assets/projectile-v2/'+name);
-    texture.repeat.set(1/3,1);
-    if(T.sRGBEncoding)texture.encoding=T.sRGBEncoding;
-    return texture;
-  });
-  const cat=new T.Sprite(new T.SpriteMaterial({map:catMaps[0]??null,transparent:true,depthWrite:false}));
-  cat.name='Pompom';cat.center.set(.5,.015);scene.add(cat);
-  const fetchedBall=ball.clone();
-  fetchedBall.name='Retrieved ball';scene.add(fetchedBall);
-  function showFetch(age,size,height){
-    cat.visible=fetchedBall.visible=false;
-    if(age<.7)return;
-    const depth=-ball.position.clone().applyMatrix4(flightCamera.matrixWorldInverse).z;
-    const pixel=2*depth/(height*flightCamera.projectionMatrix.elements[5]);
-    const length=Math.max(1.8*size,32*pixel);
-    const direction=flightCamera.matrixWorld.elements[0]>=0?1:-1;
-    const approach=Math.min(1,(age-.7)/1.8),carry=Math.max(0,Math.min(1,(age-2.85)/1.8));
-    const turn=age>=2.85,face=(turn?-1:1)*direction;
-    const grip=.41*length,run=3.4*length;
-    const centreX=ball.position.x-grip-run*(1-approach+carry);
-    const ground=ball.position.y-ball.scale.y;
-    const crouch=Math.sin(Math.PI*Math.min(1,Math.max(0,(age-2.5)/.35)));
-    const tex=catMaps[face>0?0:1];
-    const stride=Math.floor((approach+carry)*run/(length*.38)*3)%3;
-    tex.offset.x=stride/3;cat.material.map=tex;
-    cat.visible=true;cat.position.set(centreX,ground,0);
-    cat.scale.set(length,length*(1-.16*crouch),1);
-    if(age>=2.68){
-      fetchedBall.visible=true;ball.visible=false;
-      const blend=Math.min(1,(age-2.68)/.35);
-      const mouth=turn?centreX-grip:centreX+grip;
-      fetchedBall.position.set(ball.position.x+(mouth-ball.position.x)*blend,
-        ground+ball.scale.y+(.32*length-ball.scale.y)*blend,.04*size);
-      fetchedBall.scale.copy(ball.scale);
-    }
-  }
   const contactView=new T.Vector3();
   function frameStain(camera,height,size,age,landed){
     wave.visible=landed && age>=0 && age<1.65;
@@ -389,10 +323,14 @@ function createProjectileExhibit(canvas) {
     ball.position.set(x-w/2,h/2-y,0);
     key.target.position.copy(rig.position);
     key.position.copy(rig.position).addScaledVector(sunOffset,size);
-    placeHarbour(rig.position.x,my-flight.y0*size-ball.scale.x,size,document.documentElement.dataset.theme==="tech");
     const landed=!ready && flight.T>0 && flight.time>=flight.T;
-    const landedAge=landed?(impactAge<0?Infinity:impactAge):0;
-    updateEarth(size,my-flight.y0*size-ball.scale.x,rig.position.y-1.118*size,rig.position.x,ball,document.documentElement.dataset.theme==="tech",mx,flight.time,flight.vx,landedAge);
+    const floor=my-flight.y0*size-ball.scale.x;
+    const night=document.documentElement.dataset.theme==='tech';
+    function placeDeck(age){
+      placeHarbour(rig.position.x,floor,size,night);
+      updateEarth(size,floor,rig.position.y-1.118*size,rig.position.x,ball,night,mx,flight.time,flight.vx,age);
+    }
+    placeDeck(landed?(impactAge<0?Infinity:impactAge):0);
     const phase=ready?0:Math.min(1,flight.time/Math.max(.001,flight.T));
     const sweep=ease(phase/.62),settle=ease((phase-.56)/.44);
     const opening=view.launchFrame;
@@ -417,7 +355,6 @@ function createProjectileExhibit(canvas) {
     initialVector.visible=editable;
     const length=editSpeed*.16;
     sizeSpeedArrow(length,0); // Measure the rig independently of the preceding camera zoom.
-
 
     platform.getObjectByName('Lift direction').visible=editable&&!setup;
     if(setup){
@@ -477,13 +414,22 @@ function createProjectileExhibit(canvas) {
     initialVector.line.visible=false;
     lastFrame={yaw,pitch,zoom,offset:flightCamera.position.clone().sub(ground).divideScalar(size)};
 
-    cat.visible=fetchedBall.visible=false;ball.visible=true;
-    drawImpact(landed?impactAge:-1,size);
-    pendingSetup.visible=false;
     pendingSetup.visible=Boolean(setup);
-    frameStain(flightCamera,h,size,impactAge,landed);
-    if(landed)for(const update of impactBatches)update(flightCamera);
-    if(fetchEnabled && landed)showFetch(impactAge,size,h);
+    function impact(age){
+      drawImpact(landed?age:-1,size);
+      frameStain(flightCamera,h,size,age,landed);
+      if(landed)for(const update of impactBatches)update(flightCamera);
+    }
+    impact(impactAge);
+    // While only the dust and paint animate, reuse the camera, insets and trajectory.
+    const quality=qualityScale;
+    render.stepImpact=landed && impactAge>=0 ? age=>{
+      if(quality!==qualityScale)return false;
+      placeDeck(age);
+      impact(age);
+      renderer.render(scene,flightCamera);
+      return true;
+    } : null;
     const activeRig=setup?pendingSetup:rig;
     const depth=-activeRig.position.clone().applyMatrix4(flightCamera.matrixWorldInverse).z;
     const pixelsPerMetre=h*flightCamera.projectionMatrix.elements[5]*size/(2*Math.max(1,depth));
@@ -505,7 +451,7 @@ function createProjectileExhibit(canvas) {
       stationCam.position.y+=(top+bottom)*size/2;
       stationCam.position.z+=45*size;
       stationCam.updateProjectionMatrix();stationCam.updateMatrixWorld();
-      const stationKey=(!editable || (landed && !setup && landedAge<1.65)) ? [editable,focusedCue,cuePulse,width,height,ratio,theta,editSpeed,flight.y0].join('/') : null;
+      const stationKey=(!editable || (landed && !setup && impactAge>=0 && impactAge<1.65)) ? [editable,focusedCue,width,height,ratio,theta,editSpeed,flight.y0].join('/') : null;
       if(stationKey===null || stationKey!==stationFlightKey)drawStation();
       stationFlightKey=stationKey;
     }else stationFlightKey=null;
@@ -522,7 +468,7 @@ function createProjectileExhibit(canvas) {
   const stationToggle=document.getElementById('toggleRigInset');
   const stationPointer={value:-1};
   render.stationPointer=stationPointer;
-  let cuePulse=1,focusedCue=null;
+  let focusedCue=null;
   // Use the same projected anchors as hit testing so zoom and touch stay aligned.
   function drawStation(){
     if(stationPanel.hidden)return;
@@ -556,7 +502,7 @@ function createProjectileExhibit(canvas) {
       const tip=points.at(-1),last=points.at(-2);
       const angle=Math.atan2(tip.y-last.y,tip.x-last.x);
       const color=focusedCue===key?'#fff1ff':'#e6a1ff';
-      ctx.globalAlpha=focusedCue ? (focusedCue===key?1:.52) : cuePulse;
+      ctx.globalAlpha=focusedCue ? (focusedCue===key?1:.52) : 1;
       ctx.beginPath();
       for(const p of points)ctx.lineTo(p.x,p.y);
       ctx.lineWidth=key==='v0'?3:2;
@@ -666,11 +612,11 @@ function createProjectileExhibit(canvas) {
     }
     ctx.restore();
   };
-  render.setCueOpacity=function(opacity,active,redraw=true){
-    cuePulse=opacity;focusedCue=active;
+  render.focusCue=function(active,redraw=true){
+    focusedCue=active;
     function level(key,base){
       if(active)return key===active?1:.2;
-      return base*opacity;
+      return base;
     }
     for(const edge of arcEdges)edge.opacity=level('theta',.95);
     for(const edge of speedEdges)edge.opacity=level('v0',.95);
@@ -695,8 +641,8 @@ function createProjectileExhibit(canvas) {
       slowMs=fastMs=0;
     }
   };
-  render.impactDurationMs=fetchEnabled?4750:1650;
+  render.impactDurationMs=1650;
   render.cameraFrame=()=>lastFrame;
-  render.cannonBounds=cannonBounds;
+
   return render;
 }

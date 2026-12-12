@@ -16,7 +16,7 @@ function createLaunchLift(T,preview=false){
   const steel=material(0x405662),chrome=material(0xb1c8cb),paint=material(0xffb640);
   function part(shape,finish,x,y,z){
     const mesh=new T.Mesh(shape,finish);
-    mesh.position.set(x,y,z);mesh.castShadow=!preview;mesh.receiveShadow=true;lift.add(mesh);return mesh;
+    mesh.position.set(x,y,z);lift.add(mesh);return mesh;
   }
   function plate(w,h,d,finish,y){return part(new T.BoxGeometry(w,h,d),finish,0,y,0);}
   plate(3.5,.18,2.24,steel,-.09);
@@ -179,49 +179,7 @@ function createEarthCut(T,scene){
       normal=normalize(normal+clamp(slope*sign(det)/max(abs(det),.00001),vec3(-.19),vec3(.19)));
       `);
   };
-  const earth=new T.Mesh(geo,mat);earth.receiveShadow=true;earth.castShadow=true;root.add(earth);
-  // Clumps of blades with curved tips break the grass silhouette from side views.
-  const blades=[],bladeColors=[];
-  const greens=[0x657745,0x84905a,0x526538,0x939063].map(c=>new T.Color(c));
-  for(let j=0;j<750;j++){
-    const z0=(random()-.5)*95,x0=edgeX(z0)+.11+random()**3*13;
-    const abundance=random()**2,spread=.07+.53*random(),height=.036+.22*random()**1.6;
-    const count=2+Math.floor(52*abundance);
-    for(let k=0;k<count;k++){
-      const z=z0+(random()-.5)*spread*2,x=x0+(random()-.5)*spread*2;
-      if(x<edgeX(z)+.06)continue;
-      const phi=random()*6.283,h=height*(.48+random()),w=.005+.008*random();
-      const dx=w*Math.cos(phi),dz=w*Math.sin(phi),lean=h*(.20+.42*random());
-      const mx=x+lean*.32,mz=z+lean*.19,tx=x+lean, tz=z+lean*Math.sin(phi);
-      blades.push(x-dx,0,z-dz,x+dx,0,z+dz,mx+dx*.55,h*.56,mz+dz*.55,
-        x-dx,0,z-dz,mx+dx*.55,h*.56,mz+dz*.55,mx-dx*.55,h*.56,mz-dz*.55,
-        mx-dx*.55,h*.56,mz-dz*.55,mx+dx*.55,h*.56,mz+dz*.55,tx,h,tz);
-      const col=greens[Math.floor(random()*greens.length)];
-      for(const factor of [.48,.48,.8,.48,.8,.8,.8,.8,1])bladeColors.push(col.r*factor,col.g*factor,col.b*factor);
-    }
-  }
-  const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(blades,3));bg.setAttribute('color',new T.Float32BufferAttribute(bladeColors,3));
-  const grass=new T.Mesh(bg,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));grass.visible=false;root.add(grass);
-  const toe=new T.Group();root.add(toe);
-  const stones=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({color:0x76654e,roughness:1,envMapIntensity:.1}),220);
-  const item=new T.Object3D();for(let i=0;i<stones.count;i++){
-    const z=(random()-.5)*32,k=.03+random()**2*.13;
-    item.position.set(edgeX(z)-1.25-random()**2*2.2,-k*.025,z);
-    item.rotation.set((random()-.5)*.10,random()*6,(random()-.5)*.10);
-    item.scale.set(k*(1.2+random()),k*(.17+.09*random()),k*(.55+.4*random()));
-    item.updateMatrix();stones.setMatrixAt(i,item.matrix);
-    stones.setColorAt(i,new T.Color().setHSL(.082+random()*.035,.10+random()*.13,.28+random()*.16));
-  }
-  stones.visible=false;toe.add(stones);stones.castShadow=true;stones.receiveShadow=true;
-  // Short branching root ends hang immediately below the broken sod.
-  const roots=[];
-  for(let j=0;j<215;j++){
-    const z=(random()-.5)*38,x=edgeX(z),h=.045+random()**2*.23;
-    const mx=x+(random()-.5)*.07,mz=z+(random()-.5)*.07;
-    roots.push(x,.018,z,mx,-h*.55,mz,mx,-h*.55,mz,mx+.02,-h,mz+.025);
-  }
-  const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(roots,3));
-  const rootlets=new T.LineSegments(rg,new T.LineBasicMaterial({color:0x655039}));rootlets.visible=false;root.add(rootlets);
+  const earth=new T.Mesh(geo,mat);root.add(earth);
   const pedestal=createLaunchLift(T);pedestal.name='Launch platform';root.add(pedestal);
   const labels=[];
   function makeLabel(radius){
@@ -265,67 +223,26 @@ function createEarthCut(T,scene){
   for(let row=1;row<rows.length;row++)rim.push((row+1)*zs.length-1);
   for(let i=zs.length-2;i>=0;i--)rim.push((rows.length-1)*zs.length+i);
   for(let row=rows.length-2;row>0;row--)rim.push(row*zs.length);
-  const cliffGeometry=new T.BufferGeometry(),cliffPoints=[],cliffColors=[],cliffUV=[];
-  const levels=[[0,0,0x70838a],[.065,.004,0x35444f],[.12,.004,0x586f70],[.16,.018,0x202e39],[.28,.018,0x475e65],[.33,.056,0x23303a],[.67,.17,0x52606c],[.82,.23,0x263038],[1,.47,0x393e49]];
-  const rock=new T.MeshStandardMaterial({vertexColors:true,metalness:.54,roughness:.52,flatShading:true,side:T.DoubleSide});
-  rock.onBeforeCompile=shader=>{
-    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 pierPoint;').replace('#include <begin_vertex>','#include <begin_vertex>\npierPoint=position;');
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 pierPoint;').replace('#include <color_fragment>',`#include <color_fragment>
-      float run=pierPoint.x+.71*pierPoint.z;
-      float rib=abs(fract(run*.34)-.5);
-      float groove=1.-smoothstep(.025,.045+fwidth(run)*.34,rib);
-      float runoff=.5+.5*sin(run*2.3+sin(run*1.55));
-      float tides=1.-smoothstep(-5.9,-3.8,pierPoint.y+.16*runoff);
-      diffuseColor.rgb*=.89+.13*runoff-.28*groove;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.036,.071,.064),tides*.60);`);
-  };
-  const cliff=new T.Mesh(cliffGeometry,rock);root.add(cliff);cliff.receiveShadow=true;
+
+  // One indexed pier skirt follows the deck. Reuse its buffers while the height changes.
+  const skirt=new T.BufferGeometry(),rimSize=rim.length;
+  const skirtPos=new T.BufferAttribute(new Float32Array(6*rimSize),3),sides=[];
+  for(let i=0;i<rimSize;i++){
+    const j=(i+1)%rimSize;
+    sides.push(i,j+rimSize,j, i,i+rimSize,j+rimSize);
+  }
+  skirt.setAttribute('position',skirtPos);
+  skirt.setIndex(sides);
+  root.add(new T.Mesh(skirt,new T.MeshStandardMaterial({
+    color:0x475e65,roughness:.6,metalness:.4,flatShading:true,side:T.DoubleSide
+  })));
   function buildCliff(){
-    cliffPoints.length=cliffColors.length=cliffUV.length=0;
-    function vertex(index,level){
-      const j=rim[index%rim.length],x=pos.getX(j),z=pos.getZ(j);
-      const [drop,inset,tint]=levels[level];
-      const seam=Math.sin(x*.49+z*.52)+.48*Math.sin(x*1.14-z*.7);
-      const depth=12;
-      const shift=-inset*.009;
-      const xx=x+(86-x)*shift,zz=z*(1-shift);
-      const yy=pos.getY(j)-drop*depth;
-      cliffPoints.push(xx,yy,zz);
-      const color=new T.Color(tint).multiplyScalar(1.05+.12*seam);
-      cliffColors.push(color.r,color.g,color.b);
-      cliffUV.push((xx*.71+zz*.53)*.37,yy*.37);
-    }
-    for(let i=0;i<rim.length;i++){
-      for(let k=1;k<levels.length;k++){
-        vertex(i,k-1);vertex(i+1,k);vertex(i+1,k-1);
-        vertex(i,k-1);vertex(i,k);vertex(i+1,k);
-      }
-      vertex(i,levels.length-1);vertex(i+1,levels.length-1);
-      cliffPoints.push(86,-22,0);cliffColors.push(.18,.16,.15);cliffUV.push(0,0);
-    }
-    for(const [key,data,n] of [['position',cliffPoints,3],['color',cliffColors,3],['uv',cliffUV,2]])cliffGeometry.setAttribute(key,new T.Float32BufferAttribute(data,n));
-    cliffGeometry.computeVertexNormals();cliffGeometry.computeBoundingSphere();
-  }
-  function trimDetails(geometry,coords,stride,origin){
-    const kept=[];
-    for(let i=0;i<coords.length;i+=stride){
-      if(coords[i]<leftEdge(coords[i+2],origin)+.12)continue;
-      for(let j=0;j<stride/3;j++)kept.push(i/3+j);
-    }
-    geometry.setIndex(kept);
-  }
-  const placement=stones.instanceMatrix.array.slice(),tints=stones.instanceColor.array.slice();
-  function trimDecoration(origin){
-    trimDetails(bg,blades,27,origin);trimDetails(rg,roots,12,origin);
-    let count=0;
-    for(let j=0;j<placement.length;j+=16){
-      if(placement[j+12]<leftEdge(placement[j+14],origin)+.3)continue;
-      stones.instanceMatrix.array.set(placement.subarray(j,j+16),count*16);
-      const c=j/16*3;
-      stones.instanceColor.array.set(tints.subarray(c,c+3),count++*3);
-    }
-    stones.count=count;stones.instanceMatrix.needsUpdate=true;stones.instanceColor.needsUpdate=true;
-    stones.computeBoundingSphere();
+    rim.forEach((id,i)=>{
+      skirtPos.copyAt(i,pos,id);
+      skirtPos.setXYZ(i+rimSize,pos.getX(id),-12,pos.getZ(id));
+    });
+    skirtPos.needsUpdate=true;
+    skirt.computeBoundingSphere();
   }
   let previousDepth=NaN,previousOrigin=NaN;
   return function update(size,field,contact,wheelX,ball,night,originX,time,vx,landedAge){
@@ -350,10 +267,10 @@ function createEarthCut(T,scene){
       label.material.opacity=fade*fade*(3-2*fade);
       label.position.x=marks.value.x;
     });
-    root.position.set(wheelX,field,0);root.scale.setScalar(size);toe.position.y=depth;
+    root.position.set(wheelX,field,0);root.scale.setScalar(size);
     const origin=marks.value.x;
     const moved=!Number.isFinite(previousOrigin)||Math.abs(origin-previousOrigin)>.0001;
-    if(moved)trimDecoration(origin);
+
     if(moved||Math.abs(depth-previousDepth)>.001){
       for(let i=0;i<zs.length;i++){
         const boundary=leftEdge(zs[i],origin);
@@ -371,7 +288,7 @@ function createEarthCut(T,scene){
       pos.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
       buildCliff();previousOrigin=origin;previousDepth=depth;
     }
-    darkness.value=night;grass.material.color.setScalar(night?.73:1);
+    darkness.value=night;
     shadow.value.set((ball.position.x-wheelX)/size,Math.max(0,(ball.position.y-field)/ball.scale.x-1),ball.scale.x/size);
   };
 }

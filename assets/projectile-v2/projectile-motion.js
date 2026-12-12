@@ -1,8 +1,10 @@
   const gravity = 9.8;
+  const byId=id=>document.getElementById(id);
 const chartInk = {};
 function refreshChartInk() {
-  const styles = getComputedStyle(document.documentElement);
-  for (const role of ["field", "grid", "muted", "axis", "ink", "trace", "measure", "component", "guide", "wash"]) {
+  const styles = getComputedStyle(document.querySelector('.shell'));
+  chartInk.vectors=['horizontal','vertical','resultant'].map(key=>styles.getPropertyValue('--'+key).trim());
+  for (const role of ["field", "grid", "muted", "axis", "ink", "trace", "guide", "wash"]) {
     chartInk[role] = styles.getPropertyValue("--" + role).trim();
   }
 }
@@ -19,7 +21,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     t: 0,
     playing: false,
     speedFactor: 1.0,
-    mode: "trajectory",
     chart: "r",
     showCompare: false
   };
@@ -35,85 +36,55 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   let lastTimestamp = null;
 
   // ====== DOM 元素 ======
-  const sliderTheta = document.getElementById("sliderTheta");
-  const angleAnalysis=document.getElementById('angleAnalysis');
-  const sliderV0 = document.getElementById("sliderV0");
-  const sliderY0 = document.getElementById("sliderY0");
-  const sliderTime = document.getElementById("sliderTime");
+  const sliderTheta = byId("sliderTheta");
+  const angleAnalysis=byId('angleAnalysis');
+  const sliderV0 = byId("sliderV0");
+  const sliderY0 = byId("sliderY0");
+  const sliderTime = byId("sliderTime");
 
-  const valTheta = document.getElementById("valTheta");
-  const sceneTheta=document.getElementById('sceneTheta');
-  const sceneV0=document.getElementById('sceneV0');
-  const sceneY0=document.getElementById('sceneY0');
+  const valTheta = byId("valTheta");
+  const sceneTheta=byId('sceneTheta');
+  const sceneV0=byId('sceneV0');
+  const sceneY0=byId('sceneY0');
   const speedPresets=document.querySelectorAll('[data-slider="sliderV0"] button');
   let displayedPresetSpeed;
-  const valV0 = document.getElementById("valV0");
-  const valY0 = document.getElementById("valY0");
+  const valV0 = byId("valV0");
+  const valY0 = byId("valY0");
 
-  
 
-  const outH = document.getElementById("outH");
-  const outR = document.getElementById("outR");
-  const outT = document.getElementById("outT");
-  const outOptAngle = document.getElementById("outOptAngle");
-  const outVx = document.getElementById("outVx");
-  const outVy = document.getElementById("outVy");
-  const hrFormulaBox = document.getElementById("hrFormulaBox");
+
+  const outH = byId("outH");
+  const outR = byId("outR");
+  const outT = byId("outT");
+  const hrFormulaBox = byId("hrFormulaBox");
 
   const [timeReading,xReading,yReading] = document.querySelectorAll("#livePosTag output");
-  const timeLabel = document.getElementById("timeLabel");
+  const timeLabel = byId("timeLabel");
 
-  const btnLaunch = document.getElementById("btnLaunch");
-  const btnSlow = document.getElementById("btnSlow");
+  const btnLaunch = byId("btnLaunch");
+  const btnSlow = byId("btnSlow");
 
-  const chkCompare = document.getElementById("chkCompare");
+  const chkCompare = byId("chkCompare");
 
-  const trajCanvas = document.getElementById("trajCanvas");
-  const hCanvas = document.getElementById("hCanvas");
-  const rCanvas = document.getElementById("rCanvas");
+  const trajCanvas = byId("trajCanvas");
+  const hCanvas = byId("hCanvas");
+  const rCanvas = byId("rCanvas");
 
   // ====== 物理計算核心 ======
-  function calcPhysics(thetaDeg, v0, y0, g) {
-    const rad = (thetaDeg * Math.PI) / 180;
-    let vx = v0 * Math.cos(rad);
-    let vy0 = v0 * Math.sin(rad);
 
-    if (Math.abs(vx) < 1e-9) vx = 0;
-    if (Math.abs(vy0) < 1e-9) vy0 = 0;
-
-    const disc = Math.max(0, vy0 * vy0 + 2 * g * y0);
-    let T = (vy0 + Math.sqrt(disc)) / g;
-    if (T < 1e-9) T = 0;
-
-    const R = vx * T;
-
-    let H = y0;
-    let tPeak = 0;
-    if (vy0 > 0) {
-      tPeak = vy0 / g;
-      H = y0 + (vy0 * vy0) / (2 * g);
-    }
-
-    const optRad = Math.atan(v0 / Math.sqrt(v0 * v0 + 2 * g * y0));
-    const optDeg = (optRad * 180) / Math.PI;
-
-    return { vx, vy0, T, R, H, tPeak, optDeg };
+  function flight({theta,v0,y0}=state){
+    const rad=theta*Math.PI/180;
+    const clean=n=>Math.abs(n)<1e-9?0:n;
+    const vx=clean(v0*Math.cos(rad)),vy0=clean(v0*Math.sin(rad));
+    const T=clean((vy0+Math.sqrt(vy0*vy0+2*gravity*y0))/gravity);
+    const tPeak=Math.max(0,vy0/gravity);
+    return {vx,vy0,T,tPeak,R:vx*T,H:y0+vy0*tPeak/2};
   }
-
   function posAtTime(t, p) {
     const x = p.vx * t;
     const y = Math.max(0, state.y0 + p.vy0 * t - 0.5 * gravity * t * t);
     const vy = p.vy0 - gravity * t;
     return { x, y, vx: p.vx, vy };
-  }
-
-  function getEnvelopeBounds(v0, y0, g) {
-    const maxH = y0 + (v0 * v0) / (2 * g);
-    const optRad = Math.atan(v0 / Math.sqrt(v0 * v0 + 2 * g * y0));
-    const optDeg = (optRad * 180) / Math.PI;
-    const optP = calcPhysics(optDeg, v0, y0, g);
-    const maxR = optP.R;
-    return { maxH, maxR, optDeg };
   }
 
   // ====== Canvas 工具 ======
@@ -135,106 +106,46 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     return { ctx, w, h, strokeScale };
   }
 
-  function fillRoundRect(ctx, x, y, w, h, r) {
+  function fillRoundRect(ctx,x,y,w,h,r){
     ctx.beginPath();
-    if (ctx.roundRect) {
-      ctx.roundRect(x, y, w, h, r);
-    } else {
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + w - r, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      ctx.lineTo(x + r, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-      ctx.lineTo(x, y + r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
-    }
+    if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);
+    else ctx.rect(x,y,w,h);
     ctx.fill();
   }
-
-  function drawArrow(ctx, x1, y1, x2, y2, color, lineWidth = 5, headSize = 15, dash = []) {
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const len = Math.hypot(dx, dy);
-    if (len < 3) return;
-    headSize = Math.min(headSize, len * 0.45);
-    const angle = Math.atan2(dy, dx);
-
-    const lineEndX = x2 - (headSize * 0.55) * Math.cos(angle);
-    const lineEndY = y2 - (headSize * 0.55) * Math.sin(angle);
-
+  function drawArrow(ctx,x,y,tx,ty,color,width,head){
+    const length=Math.hypot(tx-x,ty-y);
+    if(length<3)return;
+    head=Math.min(head,length*.45);
     ctx.save();
-    ctx.strokeStyle = color;
-    ctx.fillStyle = color;
-    ctx.lineWidth = lineWidth;
-    ctx.lineCap = "round";
-
+    ctx.translate(tx,ty);
+    ctx.rotate(Math.atan2(ty-y,tx-x));
+    ctx.lineCap='round';
     ctx.beginPath();
-    ctx.moveTo(x1, y1);
-    ctx.setLineDash(dash);
-    ctx.lineTo(dash.length ? x2 : lineEndX, dash.length ? y2 : lineEndY);
-    ctx.strokeStyle=chartInk.field;ctx.lineWidth=lineWidth+2;ctx.stroke();
-    ctx.strokeStyle=color;ctx.lineWidth=lineWidth;ctx.stroke();
-
-    ctx.setLineDash([]);
+    ctx.moveTo(-length,0);
+    ctx.lineTo(-head*.55,0);
+    ctx.strokeStyle=chartInk.field;ctx.lineWidth=width+2;ctx.stroke();
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(x2 - headSize * Math.cos(angle - Math.PI / 6.5), y2 - headSize * Math.sin(angle - Math.PI / 6.5));
-    ctx.lineTo(x2, y2);
-    ctx.lineTo(x2 - headSize * Math.cos(angle + Math.PI / 6.5), y2 - headSize * Math.sin(angle + Math.PI / 6.5));
-    if (dash.length) ctx.stroke();
-    else { ctx.closePath(); ctx.fill(); }
-    ctx.restore();
+    ctx.moveTo(-head*.89,-head*.46);ctx.lineTo(0,0);ctx.lineTo(-head*.89,head*.46);
+    ctx.fillStyle=color;ctx.fill();ctx.restore();
   }
-
-  function drawVectorLabel(ctx, text, x, y, color, canvasW, canvasH, strokeScale) {
-    ctx.save();
-    ctx.font = "bold 13px sans-serif";
-    const tw = ctx.measureText(text).width + 10;
-    const th = 20;
-    let bx = x - tw / 2;
-    let by = y - th / 2;
-    bx = Math.max(6, Math.min(canvasW - tw - 6, bx));
-    by = Math.max(6, Math.min(canvasH - th - 6, by));
-
-    ctx.fillStyle = chartInk.field;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.8 * strokeScale;
-    fillRoundRect(ctx, bx, by, tw, th, 5);
-    ctx.stroke();
-
-    ctx.fillStyle = color;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(text, bx + tw / 2, by + th / 2 + 0.5);
-    ctx.restore();
-  }
-
   function axisLabel(value, step) {
     const precision = Math.max(0, -Math.floor(Math.log10(step)));
     return Number(value.toFixed(precision)).toString();
   }
 
-  function niceStep(maxVal, targetTicks = 5) {
-    const rough = maxVal / targetTicks;
-    if (rough <= 0) return 1;
-    const pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
-    const norm = rough / pow10;
-    let step = 1;
-    if (norm >= 5) step = 5;
-    else if (norm >= 2) step = 2;
-    else if (norm >= 1) step = 1;
-    return step * pow10;
+  function niceStep(maxVal,targetTicks){
+    const rough=maxVal/targetTicks;
+    const unit=10**Math.floor(Math.log10(rough));
+    return [5,2,1].find(step=>step*unit<=rough)*unit;
   }
 
   // ====== 1. 繪製即時拋射軌跡圖 ======
 
   const fineSettings=document.querySelector('.fine-settings');
-  document.querySelector('.transport').after(fineSettings);
-  fineSettings.open=true;
   let renderExhibit=null;
   const modePicker=document.querySelector('.view-picker');
-  const modeStatus=document.getElementById('viewStatus');
+  const modeStatus=byId('viewStatus');
   const preferenceKey='projectile.view.v1';
   const modes=['auto','3d','2d'];
   // A phone stays a phone in landscape. A narrow desktop window stays desktop.
@@ -252,9 +163,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   let unavailable=false;
   const loadedScripts=new Set();
   async function loadScene(){
-    for(const src of ['assets/seawater/three.min.js','assets/projectile-v2/earth-cut.js?v=hybrid125',
-      'assets/projectile-v2/harbour.js?v=hybrid125','assets/projectile-v2/exhibit.js?v=hybrid125']){
-      if(loadedScripts.has(src))continue;
+    const sources=['assets/seawater/three.min.js','assets/projectile-v2/earth-cut.js?v=clean133',
+      'assets/projectile-v2/harbour.js?v=clean133','assets/projectile-v2/exhibit.js?v=clean133'];
+    const loads=await Promise.allSettled(sources.map(async src=>{
+      if(loadedScripts.has(src))return;
       await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
         script.src=src;
@@ -267,8 +179,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
         document.head.append(script);
       });
       loadedScripts.add(src);
-    }
-    return createProjectileExhibit(document.getElementById('exhibitCanvas'));
+    }));
+    const failure=loads.find(load=>load.status==='rejected');
+    if(failure)throw failure.reason;
+    return createProjectileExhibit(byId('exhibitCanvas'));
   }
   function refreshPicker(){
     for(const button of modePicker.querySelectorAll('button')){
@@ -296,7 +210,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const next=use3d?cachedScene:null;
     if(next!==renderExhibit || !document.documentElement.dataset.render){
       clearImpact();
-      syncCues(false);
       resetView();
       view.launchFrame=null;
       handle=sideDrag=modelDrag=stationDrag=stationHover=hoverCue=null;
@@ -304,7 +217,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       trajCanvas.classList.remove('can-orbit');
       renderExhibit=next;
       angleValue.hidden=true;
-      document.getElementById('rigInset').hidden=true;
+      byId('rigInset').hidden=true;
       stationToggle.hidden=!next;
       document.documentElement.dataset.render=next?'3d':'2d';
       document.documentElement.classList.remove('economy-render');
@@ -388,9 +301,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
     ctx.restore();
   }
-  const ballInset=document.getElementById('ballInset');
-  const insetCanvas=document.getElementById('insetCanvas');
-  const insetToggle=document.getElementById('toggleInset');
+  const ballInset=byId('ballInset');
+  const insetCanvas=byId('insetCanvas');
+  const insetToggle=byId('toggleInset');
   if(phoneView.matches){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
   insetToggle.addEventListener('click',()=>{
     ballInset.hidden=!ballInset.hidden;
@@ -445,11 +358,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       let best,cost=Infinity;
       function consider(l,t){
         l=Math.max(2,Math.min(w-width-2,l));t=Math.max(2,Math.min(h-height-2,t));
+        const distance=(l-preferredX)**2+(t-preferredY)**2;
+        if(distance>=cost)return;
         const rect={l,t,r:l+width,b:t+height};
         if((side<0 && rect.b>y-2) || (side>0 && rect.t<y+2))return;
         if(occupied.some(o=>rect.l<o.r+3 && rect.r>o.l-3 && rect.t<o.b+3 && rect.b>o.t-3))return;
         const ballGap=Math.hypot(Math.max(l-x,0,x-rect.r),Math.max(t-y,0,y-rect.b));
-        const score=(l-preferredX)**2+(t-preferredY)**2+
+        const score=distance+
           (ballGap<radius+2?1e6:0)+tips.filter(tip=>crosses(rect,tip)).length*1e5;
         if(score<cost){cost=score;best=rect;}
       }
@@ -482,19 +397,23 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   trajCanvas.parentElement.append(pin,probe);
   function hideProbe(){probe.hidden=true;pin.hidden=true;}
   hideProbe();
-  function inspectFlight(event){
+  function inspectFlight(event,seek=false){
     const {p,project}=trajectoryView,rect=trajCanvas.getBoundingClientRect();
     const x=event.clientX-rect.left,y=event.clientY-rect.top;
-    let best=100,time=0,previous=project(0,state.y0);
-    // Hit-test the same 80 projected segments used to paint the curve.
+    let best=seek?Infinity:100,time=state.t,previous=project(0,state.y0);
+    // Interpolate along observed segments. Vertical flights can cross a height twice.
     for(let i=1;i<=80;i++){
-      const point=posAtTime(p.T*i/80,p),next=project(point.x,point.y);
+      const point=posAtTime(observedTime*i/80,p),next=project(point.x,point.y);
       const dx=next.x-previous.x,dy=next.y-previous.y;
       const u=Math.max(0,Math.min(1,((x-previous.x)*dx+(y-previous.y)*dy)/(dx*dx+dy*dy||1)));
       const distance=(x-previous.x-u*dx)**2+(y-previous.y-u*dy)**2;
-      if(distance<best){best=distance;time=p.T*(i-1+u)/80;}
+      const t=observedTime*(i-1+u)/80;
+      if(distance<best-1e-6 || (Math.abs(distance-best)<1e-6 && Math.abs(t-state.t)<Math.abs(time-state.t))){
+        best=distance;time=t;
+      }
       previous=next;
     }
+    if(seek){state.t=time;updatePlayButtons();updateUI();return;}
     if(best>=100){hideProbe();return;}
     const pos=posAtTime(time,p),anchor=project(pos.x,pos.y);
     const signed=(v,n)=>Math.abs(v)<.5*10**(-n)?(0).toFixed(n):(v>0?'+':'−')+Math.abs(v).toFixed(n);
@@ -514,8 +433,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function changeSetting(source,value){
     source.value=String(value);source.dispatchEvent(new Event('input',{bubbles:true}));
   }
-  const stationSurface=document.getElementById('rigInsetCanvas'),stationLaunch=document.getElementById('rigInsetLaunch');
-  const stationValue=document.getElementById('rigInsetValue');
+  const stationSurface=byId('rigInsetCanvas'),stationLaunch=byId('rigInsetLaunch');
+  const stationValue=byId('rigInsetValue');
   let stationDrag=null,stationHover=null;
   let modelDrag=null,hoverCue=null;
   const angleValue=document.createElement('output');
@@ -540,32 +459,20 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const {muzzle,pivot,onArc,liftBadge,speedTip}=renderExhibit.controlAnchor();
     arcPoints=renderExhibit.angleGuidePoints(onArc);
     const tick=arcPoints[arcPoints.length-1],focused=modelDrag?.key ?? hoverCue;
-    if(focused)angleValue.style.color=renderExhibit.cueColors[focused];
-    if(focused==='theta'){
-      angleValue.hidden=false;angleValue.textContent=draft.theta+'°';
-      const dx=tick.x-pivot.x,dy=tick.y-pivot.y,len=Math.hypot(dx,dy)||1;
-      angleValue.style.left=Math.max(2,Math.min(w-angleValue.offsetWidth-2,tick.x+dx/len*15-angleValue.offsetWidth/2))+'px';
-      angleValue.style.top=Math.max(2,Math.min(h-angleValue.offsetHeight-2,tick.y+dy/len*15-angleValue.offsetHeight/2))+'px';
-    }
-    if(focused==='y0'){
-      angleValue.textContent='y₀ = '+draft.y0+' m';
-      angleValue.hidden=false;
-      angleValue.style.left=Math.max(2,Math.min(w-angleValue.offsetWidth-2,liftBadge.x-angleValue.offsetWidth/2))+'px';
-      angleValue.style.top=Math.max(2,Math.min(h-angleValue.offsetHeight-2,liftBadge.y-angleValue.offsetHeight-15))+'px';
-    }
-    if(focused==='v0'){
-      angleValue.hidden=false;angleValue.textContent='v₀ = '+draft.v0+' m/s';
-      const width=angleValue.offsetWidth,height=angleValue.offsetHeight;
-      const dx=speedTip.x-muzzle.x,dy=speedTip.y-muzzle.y;
-      const length=Math.hypot(dx,dy)||1;
-      // Dock the nearest edge of the readout just beyond the projected arrowhead.
-      const gap=4;
-      const reach=gap+Math.min(width*length/(2*Math.abs(dx)||1e-6),height*length/(2*Math.abs(dy)||1e-6));
-      const left=speedTip.x+dx/length*reach-width/2;
-      const top=speedTip.y+dy/length*reach-height/2;
-      angleValue.style.left=Math.max(2,Math.min(w-width-2,left))+'px';
-      angleValue.style.top=Math.max(2,Math.min(h-height-2,top))+'px';
-    }
+    if(!focused)return;
+    angleValue.style.color=renderExhibit.cueColors[focused];
+    angleValue.textContent=settingText(focused);
+    angleValue.hidden=false;
+    const width=angleValue.offsetWidth,height=angleValue.offsetHeight;
+    const speed=focused==='v0';
+    const tip=speed?speedTip:tick,base=speed?muzzle:pivot;
+    const dir=Math.atan2(tip.y-base.y,tip.x-base.x);
+    const dx=Math.cos(dir),dy=Math.sin(dir);
+    const gap=speed?4+Math.min(width/Math.abs(dx),height/Math.abs(dy))/2:15;
+    const x=focused==='y0'?liftBadge.x:tip.x+dx*gap;
+    const y=focused==='y0'?liftBadge.y-height/2-15:tip.y+dy*gap;
+    angleValue.style.left=clamp(x-width/2,2,w-width-2)+'px';
+    angleValue.style.top=clamp(y-height/2,2,h-height-2)+'px';
   }
   const previewLabel=document.createElement('output');
   previewLabel.className='launch-preview';previewLabel.hidden=true;
@@ -638,6 +545,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       const underInset=!ballInset.hidden && x<ballInset.offsetLeft+ballInset.offsetWidth && x+width>ballInset.offsetLeft && y<ballInset.offsetTop+ballInset.offsetHeight && y+height>ballInset.offsetTop;
       const score=Math.min(20,clearance)-(underInset?100:0);
       if(score>best){best=score;landingRange.style.left=x+'px';landingRange.style.top=y+'px';}
+      if(best===20)break;
     }
   }
   let impactStart=null,impactFrame=0;
@@ -653,184 +561,88 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     function fade(now){
       renderExhibit?.observeFrame(now-previousImpactTime);previousImpactTime=now;
       if(now-impactStart>=(renderExhibit?.impactDurationMs ?? 650)){impactFrame=0;drawTrajectory();return;}
-      drawTrajectory();impactFrame=requestAnimationFrame(fade);
+      if(!renderExhibit?.stepImpact?.((now-impactStart)/1000))drawTrajectory();
+      impactFrame=requestAnimationFrame(fade);
     }
     impactFrame=requestAnimationFrame(fade);
   }
-  let cueTimer=0,cueStart=0;
-  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-  function paintCues(){
-    if(!renderExhibit)return;
-    const phase=(performance.now()-cueStart)*2*Math.PI/1500;
-    const opacity=reducedMotion.matches?1:.85+.15*Math.cos(phase);
-    renderExhibit.setCueOpacity(cueTimer || !launched || canOrbit ? opacity : 1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame);
-  }
-  function syncCues(enabled){
 
-    if(enabled && !cueTimer){
-      cueStart=performance.now();
-      paintCues();
-      cueTimer=setInterval(()=>{if(!document.hidden)paintCues();},phoneView.matches?150:50);
-    }else if(!enabled && cueTimer){
-      clearInterval(cueTimer);cueTimer=0;
-      renderExhibit.setCueOpacity(1);
-    }
+  function paintCues(redraw=true){
+    renderExhibit?.focusCue(stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,redraw);
   }
-  let lastInsetPaint=-Infinity;
-  function drawSideTrajectory() {
-    const {ctx,w,h} = setupCanvas(trajCanvas);
-    const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
-    const reference = angleAnalysis.open && state.showCompare ? calcPhysics(45,state.v0,state.y0,gravity) : null;
-    const pos=posAtTime(state.t,p);
-
-    const maxSpeed=Math.hypot(p.vx,p.vy0-gravity*p.T)||1;
+  function sideFrame(w,h,p,reference){
     const start=48,floor=h-38;
     const topMargin=Math.max(54,48+Math.sin(draft.theta*Math.PI/180)*(34+draft.v0*1.3));
     const maxHeight=launched?Math.max(p.H,draft.y0,reference?.H||0):40;
     const scale=Math.min((w-start-22)/Math.max(launched?p.R:0,reference?.R||0,12),
       (floor-topMargin)/Math.max(12,maxHeight));
-    const toPxX = x => start+x*scale;
-    const toPxY = y => floor-y*scale;
-    const frameTime=performance.now();
-    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=32;
-    const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
-    if(inset)lastInsetPaint=frameTime;
-    if(ballInset.hidden)lastInsetPaint=-Infinity;
-    const preview=draft.theta!==state.theta || draft.v0!==state.v0 || draft.y0!==state.y0 ? draft : null;
-    previewLabel.hidden=!preview;
-    if(preview)previewLabel.textContent=labLanguage.pick("Preview","預覽");
-    const project=(x,y)=>({x:toPxX(x),y:toPxY(y)});
-    hideProbe();
-    trajectoryView = {p,project};
-    if(inset){
-      const point=project(pos.x,pos.y);
-      const left=ballInset.offsetLeft,top=ballInset.offsetTop;
-      const overlaps=point.x>=left-8 && point.x<=left+inset.w+8 &&
-        point.y>=top-8 && point.y<=top+inset.h+8;
-      ballInset.classList.toggle('is-over-ball',launched && overlaps);
-    }
-    placeRange(p,project,w,h);
-    ctx.clearRect(0,0,w,h);
 
-    ctx.fillStyle=chartInk.grid;
-    function path(model,end,color,dash,startTime=0,width=2,outline=false){
-      ctx.beginPath();
-      // Constant acceleration gives an exact quadratic in screen space.
-      const first=posAtTime(startTime,model),last=posAtTime(end,model);
-      const a=project(first.x,first.y),b=project(last.x,last.y);
-      const half=(end-startTime)/2;
-      ctx.moveTo(a.x,a.y);
-      ctx.quadraticCurveTo(a.x+model.vx*scale*half,a.y-first.vy*scale*half,b.x,b.y);
-      ctx.save();ctx.lineCap="round";ctx.lineJoin="round";ctx.setLineDash(dash);
-      if(outline){ctx.strokeStyle=chartInk.field;ctx.lineWidth=width+2;ctx.stroke();}
-      ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.restore();
-    }
-    paintSide(ctx,w,h,scale,start,floor,p,pos);
-    if(reference && launched)path(reference,Math.min(state.t,reference.T),chartInk.guide,[6,5]);
-
-    path(p,state.t,chartInk.trace,[],0,1.8,true);
-    if(launched){
-      ctx.save();
-      ctx.fillStyle='#ffe1a2';ctx.strokeStyle='#384344';ctx.lineWidth=1;
-      for(let t=.5;t<=state.t;t+=.5){
-        const sample=posAtTime(t,p),dot=project(sample.x,sample.y);
-        ctx.beginPath();ctx.arc(dot.x,dot.y,3,0,2*Math.PI);ctx.fill();ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    const fieldRadius=6;
-    if(launched && state.t>0 && state.t<p.T){
-      drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
-    }
-
-    const x=toPxX(pos.x), y=toPxY(pos.y);
-    // A common speed scale makes all three vectors comparable throughout the flight.
-
-    if(inset){
-      const styles=getComputedStyle(document.querySelector(".shell"));
-      const colors=["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
-      drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
-    }
-    if(!launched)return;
-    ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#ffce50";ctx.fill();ctx.strokeStyle="#142531";ctx.lineWidth=2;ctx.stroke();
+    return {start,floor,scale};
   }
 
-  function drawTrajectory() {
-    if(!renderExhibit)return drawSideTrajectory();
+  let lastInsetPaint=-Infinity,lastInsetTime=-1;
+  function drawTrajectory(){
     const {ctx,w,h} = setupCanvas(trajCanvas);
-    const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
-    const reference = angleAnalysis.open && state.showCompare ? calcPhysics(45,state.v0,state.y0,gravity) : null;
+    const p = flight();
+    const reference = angleAnalysis.open && state.showCompare ? flight({...state,theta:45}) : null;
     canOrbit=Boolean(renderExhibit && launched && p.T>0 && state.t>=p.T && !state.playing);
     trajCanvas.classList.toggle('can-orbit',canOrbit);
     if(!canOrbit && (view.active || fingers.size))resetView();
     const pos=posAtTime(state.t,p);
     const ready=!launched;
-    const hull=renderExhibit?.cannonBounds(state.theta) || {left:-3.8,right:1,bottom:-2.7,top:1};
-    const maxSpeed=Math.hypot(p.vx,p.vy0-gravity*p.T) || 1;
-    // Fit the projected model and the current ball.
-    // The two axes share one scale; the viewport aspect ratio sets the limiting axis.
-    function frameAt(scale){
-      const radius=Math.max(5,.27*scale);
-      const bx=pos.x*scale, by=pos.y*scale, origin=state.y0*scale;
-      return {
-        left:Math.min(hull.left*scale,bx-radius),
-        right:Math.max(hull.right*scale,bx+radius),
-        bottom:Math.min(origin+hull.bottom*scale,by-radius),
-        top:Math.max(origin+hull.top*scale,by+radius)
-      };
-    }
-    let low=0,high=Math.max(w,h)*2;
-    for(let i=0;i<24;i++){
-      const mid=(low+high)/2, box=frameAt(mid);
-      const fitsSubjects=box.right-box.left<=w-18 && box.top-box.bottom<=h-18;
-      const fitsGroundMargin=ready || box.bottom>=-h*.22;
-      if(fitsSubjects && fitsGroundMargin)low=mid;
-      else high=mid;
-    }
-    const scale=low, box=frameAt(scale);
-    const start=(w-box.right-box.left)/2;
-    // Keep the lowest visible subject just inside the frame. In wide shots this
-    // leaves the spare height above the field, instead of exposing the cutaway.
-    const floor=h-9+box.bottom;
+
+
+    // Three.js fits its own perspective camera. Only the pixel-sized effects need an estimate.
+    const {start,floor,scale}=renderExhibit
+      ? {start:w/2,floor:h/2,scale:Math.min(w/(pos.x+5),h/(Math.abs(pos.y-state.y0)+4))}
+      : sideFrame(w,h,p,reference);
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
     const frameTime=performance.now();
-    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=32;
+    const insetDue=!state.playing ? !impactFrame || state.t!==lastInsetTime : frameTime-lastInsetPaint>=32;
     const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
-    if(inset)lastInsetPaint=frameTime;
-    if(ballInset.hidden)lastInsetPaint=-Infinity;
+    if(inset){lastInsetPaint=frameTime;lastInsetTime=state.t;}
+    if(ballInset.hidden){lastInsetPaint=-Infinity;lastInsetTime=-1;}
     const preview=draft.theta!==state.theta || draft.v0!==state.v0 || draft.y0!==state.y0 ? draft : null;
     previewLabel.hidden=!preview;
     if(preview)previewLabel.textContent=labLanguage.pick("Preview","預覽");
-    const project=renderExhibit({editable:!state.playing,editSpeed:draft.v0,ready,preview,impactAge:impactStart===null?-1:(performance.now()-impactStart)/1000,w,h,start,muzzleY:toPxY(state.y0),x:toPxX(pos.x),y:toPxY(pos.y),theta:state.theta,size:scale,view,flight:{...p,time:state.t,y0:state.y0,g:gravity}});
+    if(renderExhibit)paintCues(false);
+    const project=renderExhibit ? renderExhibit({editable:!state.playing,editSpeed:draft.v0,ready,preview,impactAge:impactStart===null?-1:(performance.now()-impactStart)/1000,w,h,start,muzzleY:toPxY(state.y0),x:toPxX(pos.x),y:toPxY(pos.y),theta:state.theta,size:scale,view,flight:{...p,time:state.t,y0:state.y0,g:gravity}})
+      : (x,y)=>({x:toPxX(x),y:toPxY(y)});
     hideProbe();
     trajectoryView = {p,project};
-    if(inset){
+    if(!ballInset.hidden){
       const point=project(pos.x,pos.y);
       const left=ballInset.offsetLeft,top=ballInset.offsetTop;
-      const overlaps=point.x>=left-8 && point.x<=left+inset.w+8 &&
-        point.y>=top-8 && point.y<=top+inset.h+8;
+      const overlaps=point.x>=left-8 && point.x<=left+ballInset.offsetWidth+8 &&
+        point.y>=top-8 && point.y<=top+ballInset.offsetHeight+8;
       ballInset.classList.toggle('is-over-ball',launched && overlaps);
     }
     placeRange(p,project,w,h);
-    stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
-    if(!canOrbit)stationHover=null;
-    if(!state.playing || state.t===0){
-      updateStationValue();
-      placeRigHints(w,h);
+
+    if(renderExhibit){
+      stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
+      if(!canOrbit)stationHover=null;
+      if(!state.playing || state.t===0){
+        updateStationValue();
+        placeRigHints(w,h);
+      }
     }
-    syncCues(Boolean(renderExhibit && (!launched || canOrbit)));
     ctx.clearRect(0,0,w,h);
-    const styles = getComputedStyle(document.querySelector(".shell"));
-    const colors = ["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
-    ctx.fillStyle=chartInk.grid;
-    function path(model,end,color,dash,startTime=0,width=2,outline=false){
-      ctx.beginPath();
-      for(let i=0;i<=80;i++){
-        const pos=posAtTime(startTime+(end-startTime)*i/80,model);
-        const pt=project(pos.x,pos.y);
-        if(i===0)ctx.moveTo(pt.x,pt.y);else ctx.lineTo(pt.x,pt.y);
+    if(!renderExhibit)paintSide(ctx,w,h,scale,start,floor,p,pos);
+    function path(model,end,color,dash,width=2,outline=false){
+      const first=project(0,state.y0);
+      ctx.beginPath();ctx.moveTo(first.x,first.y);
+      if(renderExhibit){
+        // Perspective needs samples. Stop at the current simulation time.
+        const samples=Math.min(80,Math.ceil(end*32));
+        for(let i=1;i<=samples;i++){
+          const point=posAtTime(end*i/samples,model),pt=project(point.x,point.y);
+          ctx.lineTo(pt.x,pt.y);
+        }
+      }else{
+        const last=posAtTime(end,model);
+        ctx.quadraticCurveTo(first.x+model.vx*scale*end/2,first.y-model.vy0*scale*end/2,toPxX(last.x),toPxY(last.y));
       }
       ctx.save();ctx.lineCap="round";ctx.lineJoin="round";ctx.setLineDash(dash);
       if(outline){ctx.strokeStyle=chartInk.field;ctx.lineWidth=width+2;ctx.stroke();}
@@ -838,7 +650,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
     if(reference && launched)path(reference,Math.min(state.t,reference.T),chartInk.guide,[6,5]);
 
-    path(p,state.t,chartInk.trace,[],0,1.8,true);
+    path(p,state.t,chartInk.trace,[],1.8,true);
     if(launched){
       ctx.save();
       ctx.fillStyle='#ffe1a2';ctx.strokeStyle='#384344';ctx.lineWidth=1;
@@ -853,203 +665,104 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
     }
     renderExhibit?.clearSpeedSilhouette(ctx,w,h);
-    const x=toPxX(pos.x), y=toPxY(pos.y);
-    // A common speed scale makes all three vectors comparable throughout the flight.
 
-    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,maxSpeed,colors,{model:p,pos,scale,fieldRadius});
+    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,Math.hypot(p.vx,p.vy0-gravity*p.T)||1,chartInk.vectors,{model:p,pos,scale,fieldRadius});
+    if(!renderExhibit && launched){
+      const {x,y}=project(pos.x,pos.y);
+    ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#ffce50";ctx.fill();ctx.strokeStyle="#142531";ctx.lineWidth=2;ctx.stroke();
+
+    }
   }
 
-  function drawAngleChart(canvas, type) {
-    const { ctx, w, h, strokeScale } = setupCanvas(canvas);
-    ctx.clearRect(0, 0, w, h);
-
-    const isH = type === "H";
-    const mainColor = chartInk.trace;
-    const fillColor = chartInk.wash;
-
-    const pad = { left: 52, right: 20, top: 24, bottom: 42 };
-    const plotW = w - pad.left - pad.right;
-    const plotH = h - pad.top - pad.bottom;
-
-    const minDeg = state.minTheta;
-    const maxDeg = state.maxTheta;
-    const spanDeg = maxDeg - minDeg;
-
-    const env = getEnvelopeBounds(state.v0, state.y0, gravity);
-    const maxY = (isH ? env.maxH : env.maxR) * 1.15;
-
-    const toPxX = (deg) => pad.left + ((deg - minDeg) / spanDeg) * plotW;
-    const toPxY = (val) => pad.top + plotH - (val / maxY) * plotH;
-
-    ctx.strokeStyle = chartInk.grid;
-    ctx.lineWidth = 1.5 * strokeScale;
-    ctx.font = "bold 11.5px sans-serif";
-    ctx.fillStyle = chartInk.muted;
-
-    const tickStep = spanDeg <= 90 ? 15 : 30;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "top";
-    for (let deg = minDeg; deg <= maxDeg; deg += tickStep) {
-      const px = toPxX(deg);
-      ctx.beginPath();
-      ctx.moveTo(px, pad.top);
-      ctx.lineTo(px, pad.top + plotH);
-      ctx.stroke();
-      ctx.fillText(`${deg > 0 ? "+" : ""}${deg}°`, px, pad.top + plotH + 7);
+  function drawAngleChart(canvas,type){
+    const {ctx,w,h,strokeScale:s}=setupCanvas(canvas);
+    ctx.clearRect(0,0,w,h);
+    const {minTheta:min,maxTheta:max,theta,v0,y0}=state;
+    const optimum=type==='H'?90:Math.atan2(v0,Math.sqrt(v0*v0+2*gravity*y0))*180/Math.PI;
+    const value=theta=>flight({theta,v0,y0})[type];
+    const cap=Math.max(1,value(optimum)*1.15),bottom=h-42,right=w-20;
+    const x=d=>52+(right-52)*(d-min)/(max-min);
+    const y=v=>bottom-(bottom-24)*v/cap;
+    function line(x1,y1,x2,y2,ink=chartInk.grid,width=1.5,dash=0){
+      ctx.strokeStyle=ink;ctx.lineWidth=width*s;
+      ctx.setLineDash(dash?[dash,dash]:[]);
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
     }
-
-    const yStep = niceStep(maxY, 4);
-    ctx.textAlign = "right";
-    ctx.textBaseline = "middle";
-    for (let y = 0; y <= maxY; y += yStep) {
-      const py = toPxY(y);
-      ctx.beginPath();
-      ctx.moveTo(pad.left, py);
-      ctx.lineTo(pad.left + plotW, py);
-      ctx.stroke();
-      ctx.fillText(axisLabel(y, yStep), pad.left - 7, py);
+    const degrees=d=>(d>0?'+':'')+d+'°';
+    ctx.font='bold 11.5px sans-serif';ctx.fillStyle=chartInk.muted;
+    ctx.textAlign='center';ctx.textBaseline='top';
+    for(let d=min;d<=max;d+=(max-min<=90?15:30)){
+      line(x(d),24,x(d),bottom);
+      ctx.fillText(degrees(d),x(d),bottom+7);
     }
-
-    if (minDeg < 0) {
-      ctx.save();
-      ctx.strokeStyle = chartInk.guide;
-      ctx.lineWidth = 2 * strokeScale;
-      ctx.setLineDash([5, 5]);
-      ctx.beginPath();
-      ctx.moveTo(toPxX(0), pad.top);
-      ctx.lineTo(toPxX(0), pad.top + plotH);
-      ctx.stroke();
-      ctx.restore();
+    const step=niceStep(cap,4);
+    ctx.textAlign='right';ctx.textBaseline='middle';
+    for(let v=0;v<=cap;v+=step){
+      line(52,y(v),right,y(v));
+      ctx.fillText(axisLabel(v,step),45,y(v));
     }
-
-    ctx.strokeStyle = chartInk.axis;
-    ctx.lineWidth = 2.6 * strokeScale;
-    ctx.beginPath();
-    ctx.moveTo(pad.left, pad.top);
-    ctx.lineTo(pad.left, pad.top + plotH);
-    ctx.lineTo(pad.left + plotW, pad.top + plotH);
-    ctx.stroke();
-
-    ctx.fillStyle = chartInk.ink;
-    ctx.font = "bold 12.5px sans-serif";
-    ctx.textAlign = "right";
-    ctx.fillText("θ (°)", pad.left + plotW, pad.top + plotH + 24);
-    ctx.textAlign = "left";
-    ctx.fillText(isH ? "H (m)" : "R (m)", pad.left - 42, pad.top - 13);
-
-    const points = [];
-    for (let deg = minDeg; deg <= maxDeg; deg += 0.5) {
-      const p = calcPhysics(deg, state.v0, state.y0, gravity);
-      const val = isH ? p.H : p.R;
-      points.push({ deg, val, px: toPxX(deg), py: toPxY(val) });
-    }
+    if(min<0)line(x(0),24,x(0),bottom,chartInk.guide,2,5);
+    line(52,24,52,bottom,chartInk.axis,2.6);
+    line(52,bottom,right,bottom,chartInk.axis,2.6);
+    ctx.fillStyle=chartInk.ink;ctx.font='bold 12.5px sans-serif';
+    ctx.fillText('θ (°)',right,bottom+24);
+    ctx.textAlign='left';ctx.fillText(type+' (m)',10,11);
 
     ctx.beginPath();
-    ctx.moveTo(points[0].px, toPxY(0));
-    for (const pt of points) ctx.lineTo(pt.px, pt.py);
-    ctx.lineTo(points[points.length - 1].px, toPxY(0));
-    ctx.closePath();
-    ctx.fillStyle = fillColor;
-    ctx.fill();
-
-    ctx.beginPath();
-    for (let i = 0; i < points.length; i++) {
-      if (i === 0) ctx.moveTo(points[i].px, points[i].py);
-      else ctx.lineTo(points[i].px, points[i].py);
+    for(let d=min;d<=max;d+=.5)ctx.lineTo(x(d),y(value(d)));
+    ctx.strokeStyle=chartInk.trace;ctx.lineWidth=4.5*s;ctx.lineJoin='round';ctx.stroke();
+    ctx.lineTo(right,bottom);ctx.lineTo(52,bottom);
+    ctx.fillStyle=chartInk.wash;ctx.fill();
+    if(type==='R'){
+      const ox=x(optimum),oy=y(value(optimum));
+      line(ox,oy,ox,bottom,chartInk.trace,2,4);
+      ctx.font='bold 11.5px sans-serif';ctx.fillStyle=chartInk.trace;
+      ctx.textAlign='center';ctx.textBaseline='bottom';
+      ctx.fillText('θ*='+optimum.toFixed(1)+'°',clamp(ox,84,right-32),Math.max(38,oy-6));
     }
-    ctx.strokeStyle = mainColor;
-    ctx.lineWidth = 4.5 * strokeScale;
-    ctx.lineJoin = "round";
-    ctx.stroke();
-
-    if (!isH && env.optDeg >= minDeg && env.optDeg <= maxDeg) {
-      const optP = calcPhysics(env.optDeg, state.v0, state.y0, gravity);
-      const ox = toPxX(env.optDeg);
-      const oy = toPxY(optP.R);
-      ctx.save();
-      ctx.strokeStyle = chartInk.trace;
-      ctx.lineWidth = 2 * strokeScale;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(ox, oy);
-      ctx.lineTo(ox, toPxY(0));
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.fillStyle = chartInk.trace;
-      ctx.font = "bold 11.5px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "bottom";
-      ctx.fillText(`θ*=${env.optDeg.toFixed(1)}°`, Math.min(Math.max(ox, pad.left + 32), pad.left + plotW - 32), Math.max(pad.top + 14, oy - 6));
-    }
-
-    const curP = calcPhysics(state.theta, state.v0, state.y0, gravity);
-    const curVal = isH ? curP.H : curP.R;
-    const cx = toPxX(state.theta);
-    const cy = toPxY(curVal);
-
-    ctx.save();
-    ctx.strokeStyle = chartInk.ink;
-    ctx.lineWidth = 1.6 * strokeScale;
-    ctx.setLineDash([3, 3]);
-    ctx.beginPath();
-    ctx.moveTo(cx, pad.top);
-    ctx.lineTo(cx, pad.top + plotH);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.beginPath();
-    ctx.arc(cx, cy, 7.5 * strokeScale, 0, Math.PI * 2);
-    ctx.fillStyle = chartInk.field;
-    ctx.fill();
-    ctx.lineWidth = 3.8 * strokeScale;
-    ctx.strokeStyle = chartInk.ink;
-    ctx.stroke();
-
-    const tagText = `${state.theta > 0 ? "+" : ""}${state.theta}°, ${curVal.toFixed(1)}m`;
-    ctx.font = "bold 12px sans-serif";
-    const textW = ctx.measureText(tagText).width + 12;
-    let boxX = cx + 10;
-    if (boxX + textW > w - 6) boxX = cx - textW - 10;
-    let boxY = cy - 26;
-    if (boxY < 4) boxY = cy + 10;
-
-    ctx.fillStyle = chartInk.ink;
-    fillRoundRect(ctx, boxX, boxY, textW, 22, 5);
-    ctx.fillStyle = chartInk.field;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(tagText, boxX + 6, boxY + 11);
+    const v=value(theta),cx=x(theta),cy=y(v);
+    line(cx,24,cx,bottom,chartInk.ink,1.6,3);
+    ctx.setLineDash([]);ctx.beginPath();ctx.arc(cx,cy,7.5*s,0,2*Math.PI);
+    ctx.fillStyle=chartInk.field;ctx.fill();ctx.lineWidth=3.8*s;ctx.stroke();
+    const label=degrees(theta)+', '+v.toFixed(1)+'m';
+    ctx.font='bold 12px sans-serif';
+    const width=ctx.measureText(label).width+12;
+    const left=cx+width+16>w?cx-width-10:cx+10,top=cy<30?cy+10:cy-26;
+    ctx.fillStyle=chartInk.ink;fillRoundRect(ctx,left,top,width,22,5);
+    ctx.fillStyle=chartInk.field;ctx.textAlign='left';ctx.textBaseline='middle';
+    ctx.fillText(label,left+6,top+11);
   }
-
   // ====== 更新按鈕狀態 ======
   function updatePlayButtons() {
     refreshPicker();
-    const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
-    const next = calcPhysics(draft.theta,draft.v0,draft.y0,gravity);
-    btnLaunch.disabled = loadingScene || (needsLaunch() ? next.T <= 0 : p.T <= 0);
-    const label = needsLaunch() ? labLanguage.pick("Launch","發射") : state.playing ? labLanguage.pick("Pause","暫停")
+    const p = flight();
+    const pending=needsLaunch();
+    btnLaunch.disabled = loadingScene || (pending ? flight(draft).T <= 0 : p.T <= 0);
+    const label = pending ? labLanguage.pick("Launch","發射") : state.playing ? labLanguage.pick("Pause","暫停")
       : state.t >= p.T && p.T > 0 ? labLanguage.pick("Replay","重播")
       : state.t > 0 ? labLanguage.pick("Resume","繼續") : labLanguage.pick("Play","播放");
     btnLaunch.querySelector(".action-label").textContent = label;
     btnLaunch.title = label;
     btnLaunch.setAttribute("aria-label", label);
-    btnLaunch.querySelector("path").setAttribute("d", state.playing && !needsLaunch() ? "M8 5v14 M16 5v14" : "M6 4l14 8-14 8z");
+    btnLaunch.querySelector("path").setAttribute("d", state.playing && !pending ? "M8 5v14 M16 5v14" : "M6 4l14 8-14 8z");
 
   }
 
   // ====== 更新介面數據與重繪 ======
-  const flightPhase=document.getElementById('flightPhase');
+  const flightPhase=byId('flightPhase');
   const flightCharts=[...document.querySelectorAll('.flight-charts .flight-chart:not(.speed-chart)')];
-  document.getElementById('jumpPeak')?.addEventListener('click',()=>{
+  byId('jumpPeak')?.addEventListener('click',()=>{
     state.playing=false;
     stopAnimationLoop();
-    state.t=calcPhysics(state.theta,state.v0,state.y0,gravity).tPeak;
+    state.t=flight().tPeak;
     updatePlayButtons();
     updateUI();
   });
   let chartsVisible=true;
-  const chartObserver=new IntersectionObserver(([entry])=>{chartsVisible=entry.isIntersecting});
+  const chartObserver=new IntersectionObserver(([entry])=>{
+    chartsVisible=entry.isIntersecting;
+    if(chartsVisible){const p=flight();updateFlightPanels(p,state.t,p.vy0-gravity*state.t);}
+  });
   chartObserver.observe(document.querySelector('.flight-charts'));
   const speedChart=document.querySelector('.speed-chart');
   let tickLayout='';
@@ -1077,13 +790,16 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       timeLabel.setAttribute('text-anchor',mx<70?'start':mx>300?'end':'middle');
       timeLabel.textContent=minimumTime.toFixed(2)+' s';
     }
-    const times=[0];
-    if(t>0){
-      for(let i=1;i<=64;i++)times.push(t*i/64);
-      const apex=p.vy0/gravity;
-      if(apex>0 && apex<t){times.push(apex);times.sort((a,b)=>a-b);}
+
+    const curve=['M49 '+y(0).toFixed(2)];
+    const step=p.T/64;
+    for(let i=1;i<=64 && step>0;i++){
+      const end=Math.min(t,i*step);
+      if(minimumTime>(i-1)*step && minimumTime<end)curve.push('L'+x(minimumTime)+' '+y(minimumTime));
+      curve.push('L'+x(end).toFixed(2)+' '+y(end).toFixed(2));
+      if(end>=t)break;
     }
-    speedChart.querySelector('.trace').setAttribute('d',times.map((time,i)=>(i?'L':'M')+x(time).toFixed(2)+' '+y(time).toFixed(2)).join(' '));
+    speedChart.querySelector('.trace').setAttribute('d',curve.join(' '));
     const dot=speedChart.querySelector('svg > circle');
     dot.setAttribute('cx',x(t));dot.setAttribute('cy',y(t));
     speedChart.querySelector('.upper').textContent=ceiling;
@@ -1105,10 +821,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
   }
   function updateFlightPanels(p,t,vy){
-  if(!flightPhase) return;
+
   const stage = !launched ? ["Ready to launch","準備發射"] : !p.T ? ['No flight','沒有飛行階段'] : !t ? ['Launch','發射一刻'] : t>=p.T ? ['At impact','觸地一刻'] : Math.abs(vy)<1e-8 ? ['Highest point','最高點'] : vy>0 ? ['Rising','上升中'] : ['Falling','下降中'];
   flightPhase.textContent=labLanguage.pick(...stage);
-  if(!chartsVisible && state.playing)return;
+  if(!chartsVisible && (state.playing || impactFrame && t===p.T))return;
+  drawSpeedChart(p,t);
   const limit=Math.max(5,5*Math.ceil(Math.max(p.vx,Math.abs(p.vy0),Math.abs(p.vy0-gravity*p.T))/5));
   const x=49+278*(p.T?t/p.T:0);
   const level=value=>56-40*value/limit;
@@ -1141,10 +858,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   });
 }
   let lastReadingPaint=-Infinity;
-  function updateUI() {
-
-    const p = calcPhysics(state.theta,state.v0,state.y0,gravity);
-    if(!state.playing || state.t===0){
+  function updateDraft(){
       valTheta.textContent = `${draft.theta > 0 ? "+" : ""}${draft.theta}°`;
       if(displayedPresetSpeed!==draft.v0){
         for(const preset of speedPresets)preset.setAttribute('aria-pressed',String(Number(preset.value)===draft.v0));
@@ -1155,26 +869,28 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       sceneY0.value=draft.y0+' m';
       valV0.textContent = `${draft.v0} m/s`;
       valY0.textContent = draft.y0;
+  }
+  function updateUI(){
+    const p=flight();
+    if(state.t===0){
+      updateDraft();
       outH.textContent = `${p.H.toFixed(2)} m`;
       outR.textContent = `${p.R.toFixed(2)} m`;
       outT.textContent = `${p.T.toFixed(2)} s`;
-      outOptAngle.textContent = `${p.optDeg.toFixed(1)}°`;
-      outVx.textContent = `${p.vx.toFixed(2)} m/s`;
       hrFormulaBox.textContent = state.theta > 0
         ? "H = y₀ + (v₀ sin θ)² / (2g)"
         : "H = y₀";
     }
-    outVy.textContent = (Math.abs(p.vy0-gravity*state.t)<1e-9 ? 0 : p.vy0-gravity*state.t).toFixed(2)+' m/s';
     const ratio = p.T > 0 ? Math.min(1, state.t / p.T) : 0;
 
     sliderTime.disabled = !observedTime;
-    document.getElementById('jumpPeak').disabled = !launched || observedTime < p.tPeak;
+    byId('jumpPeak').disabled = !launched || observedTime < p.tPeak;
     sliderTime.value = ratio;
     const curT = p.T > 0 ? Math.min(state.t, p.T) : 0;
     const cur = posAtTime(curT, p);
 
     updateFlightPanels(p,curT,cur.vy);
-    if(chartsVisible || !state.playing)drawSpeedChart(p,curT);
+
     timeLabel.textContent = `${curT.toFixed(2)} / ${p.T.toFixed(2)} s`;
     timeReading.value = curT.toFixed(2) + " s";
     xReading.value = cur.x.toFixed(1) + " m";
@@ -1191,10 +907,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   function stopAnimationLoop() {
     airSound.pause();
     whistleStarted=false;
-    if (animFrameId !== null) {
-      cancelAnimationFrame(animFrameId);
-      animFrameId = null;
-    }
+    cancelAnimationFrame(animFrameId);
+    animFrameId=null;
     lastTimestamp = null;
   }
 
@@ -1226,7 +940,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     // Keep foreground playback on the simulation clock, even after a delayed frame.
     const dt = Math.max(0,rawDt) * state.speedFactor;
 
-    const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
+    const p = flight();
     state.t += dt;
     if(state.t<p.T)syncWhistle(rawDt>0?dt/rawDt:state.speedFactor);
     observedTime = Math.max(observedTime,Math.min(state.t,p.T));
@@ -1252,9 +966,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }else{
       drawTrajectory();
     }
-    if (state.playing) {
-      animFrameId = requestAnimationFrame(animate);
-    }
+    if(state.playing)animFrameId=requestAnimationFrame(animate);
   }
 
   const launchSound=new Audio('assets/projectile-v2/harbour-launch.mp3');
@@ -1281,7 +993,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       airSound.playbackRate=Math.max(.1,Math.min(2,clockRate+correction));
     }
   }
-  const soundSwitch=document.getElementById('launchSound');
+  const soundSwitch=byId('launchSound');
   try{soundSwitch.checked=localStorage.getItem('projectile-launch-sound')!=='off';}catch{}
   soundSwitch.addEventListener('change',()=>{
     if(!soundSwitch.checked){launchSound.pause();airSound.pause();whistleStarted=false;impactSound.pause();}
@@ -1289,7 +1001,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     try{localStorage.setItem('projectile-launch-sound',soundSwitch.checked?'on':'off');}catch{}
   });
   function togglePauseResume() {
-    const firing=needsLaunch() || (!state.playing && state.t >= calcPhysics(state.theta,state.v0,state.y0,gravity).T);
+    const firing=needsLaunch() || (!state.playing && state.t >= flight().T);
     if (firing) {
       view.launchFrame=launched && renderExhibit ? renderExhibit.cameraFrame() : null;
       resetView();
@@ -1303,7 +1015,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       launched = true;
       state.playing = false;
     }
-    const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
+    const p = flight();
     if (p.T <= 0) return;
 
     if (state.playing) {
@@ -1338,45 +1050,31 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
   }
 
-  function onParamChanged() {
-
-    updatePlayButtons();
-    updateUI();
+  for(const [key,slider] of Object.entries({theta:sliderTheta,v0:sliderV0,y0:sliderY0})){
+    slider.addEventListener('input',()=>{
+      draft[key]=slider.valueAsNumber;
+      if(key==='y0')syncAngleRange();
+      updatePlayButtons();
+      updateDraft();
+      drawTrajectory();
+    });
   }
-
-  // ====== 事件綁定 ======
-  sliderTheta.addEventListener("input", (e) => {
-    draft.theta = parseInt(e.target.value, 10);
-    onParamChanged();
-  });
-
-  sliderV0.addEventListener("input", (e) => {
-    draft.v0 = parseInt(e.target.value, 10);
-    onParamChanged();
-  });
-
-  sliderY0.addEventListener("input", (e) => {
-    draft.y0 = parseInt(e.target.value, 10);
-    syncAngleRange();
-    onParamChanged();
-  });
 
   sliderTime.addEventListener("input", (e) => {
     state.playing = false;
     stopAnimationLoop();
-    const p = calcPhysics(state.theta, state.v0, state.y0, gravity);
+    const p = flight();
     state.t = Math.min(observedTime, parseFloat(e.target.value) * p.T);
     updatePlayButtons();
     updateUI();
   });
 
   for (const scale of document.querySelectorAll(".scale-ticks")) {
-    const slider = document.getElementById(scale.dataset.slider);
+    const slider = byId(scale.dataset.slider);
     scale.addEventListener("click", event => {
       const tick = event.target.closest("button");
       if (!tick) return;
-      slider.value = tick.value;
-      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      changeSetting(slider,tick.value);
     });
   }
   btnLaunch.addEventListener("click", togglePauseResume);
@@ -1388,28 +1086,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   chkCompare.addEventListener("change", (e) => { state.showCompare = e.target.checked; updateUI(); });
 
-  function seekTrajectory(event) {
-    const { p, project } = trajectoryView;
-    const bounds = trajCanvas.getBoundingClientRect();
-    const x = event.clientX - bounds.left;
-    const y = event.clientY - bounds.top;
-    let best = state.t;
-    let distance = Infinity;
-    // A vertical launch visits the same height twice. Keep the nearest time branch.
-    for (let step = 0; step <= 500; step++) {
-      const t = observedTime * step / 500;
-      const point = posAtTime(t, p);
-      const screen=project(point.x,point.y);
-      const d=(screen.x-x)**2+(screen.y-y)**2;
-      if (d < distance - 0.000001 || (Math.abs(d - distance) <= 0.000001 && Math.abs(t - state.t) < Math.abs(best - state.t))) {
-        distance = d;
-        best = t;
-      }
-    }
-    state.t = best;
-    updatePlayButtons();
-    updateUI();
-  }
   let zoomFrame=0;
   function zoomView(factor){
     const next=Math.min(6,Math.max(.35,view.zoom*factor));
@@ -1418,7 +1094,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     view.zoom=next;
     if(!zoomFrame)zoomFrame=requestAnimationFrame(()=>{
       zoomFrame=0;
-      updateUI();
+      drawTrajectory();
     });
   }
   function pinchDistance(){
@@ -1448,9 +1124,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
         changeSetting(key==='y0'?sliderY0:sliderTheta,Math.round(value+delta));
       }
   }
+  function settingText(key){
+    if(key==='theta')return 'θ = '+draft.theta+'°';
+    return key==='v0'?'v₀ = '+draft.v0+' m/s':'y₀ = '+draft.y0+' m';
+  }
   function updateStationValue(){
     const key=stationDrag?.key ?? stationHover;
-    stationValue.textContent=key?({theta:'θ '+draft.theta+'°',y0:'y₀ '+draft.y0+' m',v0:'v₀ '+draft.v0+' m/s'})[key]:'';
+    stationValue.textContent=key?settingText(key):'';
     if(key)stationValue.style.color=renderExhibit.cueColors[key];
   }
   stationSurface.addEventListener('pointerdown',event=>{
@@ -1477,10 +1157,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   stationSurface.addEventListener('pointerleave',()=>{
     if(stationHover){stationHover=null;updateStationValue();paintCues();}
   });
-  const stationToggle=document.getElementById('toggleRigInset');
+  const stationToggle=byId('toggleRigInset');
   stationToggle.hidden=!renderExhibit;
   stationToggle.addEventListener('click',()=>{
-    renderExhibit.stationOpen=document.getElementById('rigInset').hidden;
+    renderExhibit.stationOpen=byId('rigInset').hidden;
     if(phoneView.matches && renderExhibit.stationOpen){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
     stationHover=null;drawTrajectory();
   });
@@ -1525,7 +1205,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       stopAnimationLoop();
       updatePlayButtons();
       updateUI();
-    } else if(launched)seekTrajectory(event);
+    } else if(launched)inspectFlight(event,true);
   });
   trajCanvas.addEventListener("pointermove", event => {
     if(sideDrag?.id===event.pointerId){
@@ -1566,7 +1246,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
         view.pitch=Math.max(-Math.PI/5,Math.min(Math.PI/18,view.pitch-deltaY*tiltPerPixel));
         const radiansPerPixel=Math.PI/(3*trajCanvas.clientWidth);
         view.yaw=Math.max(-turnLimit,Math.min(turnLimit,view.yaw-deltaX*radiansPerPixel));
-        updateUI();
+        drawTrajectory();
       }
       return;
     }
@@ -1575,7 +1255,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
     if (graphPress?.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - graphPress.x, event.clientY - graphPress.y) >= 3) graphPress.dragging = true;
-    if (graphPress.dragging && launched) seekTrajectory(event);
+    if (graphPress.dragging && launched) inspectFlight(event,true);
   });
   trajCanvas.addEventListener("lostpointercapture", event => { sideDrag=null;fingers.delete(event.pointerId);if(modelDrag?.id===event.pointerId){modelDrag=null;paintCues();}angleValue.hidden=true;graphPress=null; });
 
@@ -1588,54 +1268,36 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   trajCanvas.addEventListener("pointerleave",()=>{hideProbe();setHoverCue(null);trajCanvas.style.cursor='';});
   window.addEventListener('blur',()=>setHoverCue(null));
 
-  function bindAngleChartScrub(canvas) {
-    let dragging = false;
-    function updateFromPointer(clientX) {
-      const rect = canvas.getBoundingClientRect();
-      const padLeft = 52;
-      const padRight = 20;
-      const plotW = rect.width - padLeft - padRight;
-      const frac = Math.max(0, Math.min(1, (clientX - rect.left - padLeft) / plotW));
-      const newTheta = Math.round(Number(sliderTheta.min) + frac * (state.maxTheta - Number(sliderTheta.min)));
-      if (newTheta !== draft.theta) {
-        draft.theta = newTheta;
-        sliderTheta.value = newTheta;
-        onParamChanged();
-      }
+  for(const canvas of [hCanvas,rCanvas]){
+    function scrub(event){
+      if(!canvas.hasPointerCapture(event.pointerId))return;
+      const rect=canvas.getBoundingClientRect();
+      const fraction=clamp((event.clientX-rect.left-52)/(rect.width-72),0,1);
+      const min=Number(sliderTheta.min);
+      const theta=Math.round(min+fraction*(state.maxTheta-min));
+      if(theta!==draft.theta)changeSetting(sliderTheta,theta);
     }
-
-    canvas.addEventListener("pointerdown", (e) => {
-      dragging = true;
-      canvas.setPointerCapture(e.pointerId);
-      updateFromPointer(e.clientX);
-    });
-    canvas.addEventListener("pointermove", (e) => { if (dragging) updateFromPointer(e.clientX); });
-    canvas.addEventListener("pointerup", () => { dragging = false; });
-    canvas.addEventListener("pointercancel", () => { dragging = false; });
+    canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);scrub(e);});
+    canvas.addEventListener('pointermove',scrub);
   }
 
-  bindAngleChartScrub(hCanvas);
-  bindAngleChartScrub(rCanvas);
-
-  const main = document.querySelector("main");
+  const chartButtons=angleAnalysis.querySelectorAll("button[data-chart]");
   function selectChart(chart) {
     state.chart = chart;
-    for (const panel of main.querySelectorAll("[data-plot]")) panel.hidden = panel.dataset.plot !== chart;
-    for (const button of main.querySelectorAll("button[data-chart]")) {
+    for (const panel of angleAnalysis.querySelectorAll("[data-plot]")) panel.hidden = panel.dataset.plot !== chart;
+    for (const button of chartButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.chart === chart));
     }
     updateUI();
   }
-  for (const button of main.querySelectorAll("button[data-chart]")) {
+  for (const button of chartButtons) {
     button.addEventListener("click", () => selectChart(button.dataset.chart));
   }
   angleAnalysis.addEventListener('toggle',updateUI);
   syncAngleRange();
   selectChart(state.chart);
   const ro = new ResizeObserver(() => updateUI());
-  ro.observe(trajCanvas.parentElement);
-  ro.observe(hCanvas.parentElement);
-  ro.observe(rCanvas.parentElement);
+  for(const canvas of [trajCanvas,hCanvas,rCanvas])ro.observe(canvas.parentElement);
 
   updatePlayButtons();
   updateUI();
