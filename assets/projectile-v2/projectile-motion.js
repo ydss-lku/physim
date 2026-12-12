@@ -91,7 +91,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const phoneView=matchMedia("(max-width: 640px), (max-height: 520px) and (pointer: coarse)");
   function setupCanvas(canvas) {
     const rect = canvas.parentElement.getBoundingClientRect();
-    const dpr=Math.min(window.devicePixelRatio||1,1.5);
+    const dpr=Math.min(window.devicePixelRatio||1,phoneDevice?1.25:1.5);
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
     if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
@@ -153,6 +153,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     /iPhone|iPod|Android.+Mobile/i.test(navigator.userAgent) ||
     ((navigator.maxTouchPoints>0 || matchMedia('(pointer: coarse)').matches) &&
       Math.min(screen.width,screen.height)<600);
+  if(phoneDevice){
+    document.documentElement.classList.add('phone-flight');
+    document.querySelector('.camera-choice').hidden=true;
+    document.querySelector('.sound-credit')?.remove();
+  }
   let preference='auto';
   try{
     const saved=localStorage.getItem(preferenceKey);
@@ -163,8 +168,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   let unavailable=false;
   const loadedScripts=new Set();
   async function loadScene(){
-    const sources=['assets/seawater/three.min.js','assets/projectile-v2/earth-cut.js?v=clean133',
-      'assets/projectile-v2/harbour.js?v=clean133','assets/projectile-v2/exhibit.js?v=clean133'];
+    const sources=phoneDevice ? ['assets/projectile-v2/phone-scene.js?v=direct134'] : ['assets/seawater/three.min.js','assets/projectile-v2/earth-cut.js?v=direct134',
+      'assets/projectile-v2/harbour.js?v=direct134','assets/projectile-v2/exhibit.js?v=direct134'];
     const loads=await Promise.allSettled(sources.map(async src=>{
       if(loadedScripts.has(src))return;
       await new Promise((resolve,reject)=>{
@@ -182,7 +187,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }));
     const failure=loads.find(load=>load.status==='rejected');
     if(failure)throw failure.reason;
-    return createProjectileExhibit(byId('exhibitCanvas'));
+    return (phoneDevice?createPhoneScene:createProjectileExhibit)(byId('exhibitCanvas'));
   }
   function refreshPicker(){
     for(const button of modePicker.querySelectorAll('button')){
@@ -218,9 +223,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       renderExhibit=next;
       angleValue.hidden=true;
       byId('rigInset').hidden=true;
-      stationToggle.hidden=!next;
+      stationToggle.hidden=phoneDevice || !next;
       document.documentElement.dataset.render=next?'3d':'2d';
-      document.documentElement.classList.remove('economy-render');
+      document.documentElement.classList.toggle('economy-render',phoneDevice);
       fineSettings.open=!next;
       for(const [node,key] of [[sceneTheta,'theta'],[sceneV0,'v0'],[sceneY0,'y0']]){
         node.parentElement.style.color=next?next.cueColors[key]:'';
@@ -304,7 +309,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const ballInset=byId('ballInset');
   const insetCanvas=byId('insetCanvas');
   const insetToggle=byId('toggleInset');
-  if(phoneView.matches){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
+  if(phoneDevice || phoneView.matches){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
   insetToggle.addEventListener('click',()=>{
     ballInset.hidden=!ballInset.hidden;
     if(phoneView.matches && !ballInset.hidden && renderExhibit)renderExhibit.stationOpen=false;
@@ -555,6 +560,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
   function beginImpact(){
     clearImpact();
+    if(phoneDevice)return;
 
     impactStart=performance.now();
     let previousImpactTime=impactStart;
@@ -581,7 +587,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
 
   let lastInsetPaint=-Infinity,lastInsetTime=-1;
+  // On phones the camera and the background stay fixed between launch and landing.
+  // Keep canvas dimensions, projection and shot parameters out of the frame loop.
+  let advanceOverlay=null;
   function drawTrajectory(){
+    advanceOverlay=null;
     const {ctx,w,h} = setupCanvas(trajCanvas);
     const p = flight();
     const reference = angleAnalysis.open && state.showCompare ? flight({...state,theta:45}) : null;
@@ -592,7 +602,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const ready=!launched;
 
 
-    // Three.js fits its own perspective camera. Only the pixel-sized effects need an estimate.
+    // The 3D views fit their own cameras.
     const {start,floor,scale}=renderExhibit
       ? {start:w/2,floor:h/2,scale:Math.min(w/(pos.x+5),h/(Math.abs(pos.y-state.y0)+4))}
       : sideFrame(w,h,p,reference);
@@ -624,16 +634,15 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
       if(!canOrbit)stationHover=null;
       if(!state.playing || state.t===0){
-        updateStationValue();
+        if(!phoneDevice)updateStationValue();
         placeRigHints(w,h);
       }
     }
-    ctx.clearRect(0,0,w,h);
-    if(!renderExhibit)paintSide(ctx,w,h,scale,start,floor,p,pos);
+
     function path(model,end,color,dash,width=2,outline=false){
       const first=project(0,state.y0);
       ctx.beginPath();ctx.moveTo(first.x,first.y);
-      if(renderExhibit){
+      if(renderExhibit && !phoneDevice){
         // Perspective needs samples. Stop at the current simulation time.
         const samples=Math.min(80,Math.ceil(end*32));
         for(let i=1;i<=samples;i++){
@@ -642,36 +651,69 @@ window.addEventListener("lab-theme-change", refreshChartInk);
         }
       }else{
         const last=posAtTime(end,model);
-        ctx.quadraticCurveTo(first.x+model.vx*scale*end/2,first.y-model.vy0*scale*end/2,toPxX(last.x),toPxY(last.y));
+        const ctrl=project(model.vx*end/2,state.y0+model.vy0*end/2);
+        const stop=project(last.x,last.y);
+        ctx.quadraticCurveTo(ctrl.x,ctrl.y,stop.x,stop.y);
       }
       ctx.save();ctx.lineCap="round";ctx.lineJoin="round";ctx.setLineDash(dash);
       if(outline){ctx.strokeStyle=chartInk.field;ctx.lineWidth=width+2;ctx.stroke();}
       ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.restore();
     }
-    if(reference && launched)path(reference,Math.min(state.t,reference.T),chartInk.guide,[6,5]);
+    function paintFrame(pos){
+      ctx.clearRect(0,0,w,h);
+      if(!renderExhibit)paintSide(ctx,w,h,scale,start,floor,p,pos);
+      else if(phoneDevice && launched)drawDeckMarks(ctx,project,pos.x);
+      if(reference && launched)path(reference,Math.min(state.t,reference.T),chartInk.guide,[6,5]);
 
-    path(p,state.t,chartInk.trace,[],1.8,true);
-    if(launched){
-      ctx.save();
-      ctx.fillStyle='#ffe1a2';ctx.strokeStyle='#384344';ctx.lineWidth=1;
-      for(let t=.5;t<=state.t;t+=.5){
-        const sample=posAtTime(t,p),dot=project(sample.x,sample.y);
-        ctx.beginPath();ctx.arc(dot.x,dot.y,3,0,2*Math.PI);ctx.fill();ctx.stroke();
+      path(p,state.t,chartInk.trace,[],1.8,true);
+      if(launched){
+        ctx.save();
+        ctx.fillStyle='#ffe1a2';ctx.strokeStyle='#384344';ctx.lineWidth=1;
+        for(let t=.5;t<=state.t;t+=.5){
+          const sample=posAtTime(t,p),dot=project(sample.x,sample.y);
+          ctx.beginPath();ctx.arc(dot.x,dot.y,3,0,2*Math.PI);ctx.fill();ctx.stroke();
+        }
+        ctx.restore();
       }
-      ctx.restore();
-    }
-    const fieldRadius=renderExhibit?Math.max(4,.235*scale):6;
-    if(launched && state.t>0 && state.t<p.T){
-      drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
-    }
-    renderExhibit?.clearSpeedSilhouette(ctx,w,h);
+      const fieldRadius=renderExhibit?Math.max(4,.235*scale):6;
+      if(!phoneDevice && launched && state.t>0 && state.t<p.T){
+        drawFireTrail(ctx,p,state.t,scale,toPxX,toPxY,w,h,fieldRadius,project);
+      }
+      if(!phoneDevice && !state.playing)renderExhibit?.clearSpeedSilhouette(ctx,w,h);
 
-    if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,Math.hypot(p.vx,p.vy0-gravity*p.T)||1,chartInk.vectors,{model:p,pos,scale,fieldRadius});
-    if(!renderExhibit && launched){
-      const {x,y}=project(pos.x,pos.y);
-    ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#ffce50";ctx.fill();ctx.strokeStyle="#142531";ctx.lineWidth=2;ctx.stroke();
+      if(inset)drawCloseUp(inset.ctx,inset.w,inset.h,p.vx,pos.vy,Math.hypot(p.vx,p.vy0-gravity*p.T)||1,chartInk.vectors,{model:p,pos,scale,fieldRadius});
+      if((!renderExhibit || phoneDevice) && launched){
+        const {x,y}=project(pos.x,pos.y);
+        ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.fillStyle="#ffce50";ctx.fill();ctx.strokeStyle="#142531";ctx.lineWidth=2;ctx.stroke();
 
+      }
     }
+    paintFrame(pos);
+    if(phoneDevice && state.playing)advanceOverlay=()=>paintFrame(posAtTime(state.t,p));
+  }
+
+  function drawDeckMarks(ctx,project,distance){
+    const level=0;
+    ctx.save();
+    ctx.lineWidth=1.2;
+    ctx.font='bold 10px system-ui';
+    ctx.textAlign='center';
+    for(let r=10;r<=distance+1e-8;r+=10){
+      const center=project(r,level),next=project(r+10,level);
+      const spacing=Math.hypot(next.x-center.x,next.y-center.y);
+      const stride=10*Math.max(1,Math.ceil(35/Math.max(1,spacing)));
+      if(r%stride)continue;
+      ctx.strokeStyle='#98e5de';ctx.fillStyle='#ccfffb';
+      ctx.beginPath();
+      for(let i=-8;i<=8;i++){
+        const a=i*.026,pt=project(r*Math.cos(a),level,r*Math.sin(a));
+        if(i===-8)ctx.moveTo(pt.x,pt.y);else ctx.lineTo(pt.x,pt.y);
+      }
+      ctx.stroke();
+      const at=project(r*Math.cos(.15),level,r*Math.sin(.15));
+      ctx.fillText(r+' m',at.x,at.y+11);
+    }
+    ctx.restore();
   }
 
   function drawAngleChart(canvas,type){
@@ -824,7 +866,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   const stage = !launched ? ["Ready to launch","準備發射"] : !p.T ? ['No flight','沒有飛行階段'] : !t ? ['Launch','發射一刻'] : t>=p.T ? ['At impact','觸地一刻'] : Math.abs(vy)<1e-8 ? ['Highest point','最高點'] : vy>0 ? ['Rising','上升中'] : ['Falling','下降中'];
   flightPhase.textContent=labLanguage.pick(...stage);
-  if(!chartsVisible && (state.playing || impactFrame && t===p.T))return;
+  if(!chartsVisible && (state.playing || (impactFrame || phoneDevice) && t===p.T))return;
   drawSpeedChart(p,t);
   const limit=Math.max(5,5*Math.ceil(Math.max(p.vx,Math.abs(p.vy0),Math.abs(p.vy0-gravity*p.T))/5));
   const x=49+278*(p.T?t/p.T:0);
@@ -870,7 +912,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       valV0.textContent = `${draft.v0} m/s`;
       valY0.textContent = draft.y0;
   }
-  function updateUI(){
+  function updateUI(tick=false){
     const p=flight();
     if(state.t===0){
       updateDraft();
@@ -896,7 +938,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     xReading.value = cur.x.toFixed(1) + " m";
     yReading.value = cur.y.toFixed(1) + " m";
 
-    drawTrajectory();
+    if(tick===true && advanceOverlay)advanceOverlay();
+    else drawTrajectory();
     if (angleAnalysis.open && (!state.playing || state.t===0)) {
       if (state.chart === "r") drawAngleChart(rCanvas, "R");
       else drawAngleChart(hCanvas, "H");
@@ -905,8 +948,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   // ====== 動畫迴圈 (確保從 t = 0 穩定起飛，絕不中途跳動) ======
   function stopAnimationLoop() {
-    airSound.pause();
-    whistleStarted=false;
+    audio.stop();
     cancelAnimationFrame(animFrameId);
     animFrameId=null;
     lastTimestamp = null;
@@ -926,15 +968,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       return;
     }
 
-    // 第一幀僅記錄起始時間戳記，確保先完整呈現 t=0 起點再推進
-    if (lastTimestamp === null) {
-      lastTimestamp = ts;
-      animFrameId = requestAnimationFrame(animate);
-      return;
-    }
+    // The clock starts once the still frame has been prepared.
+    if(lastTimestamp===null)lastTimestamp=ts;
 
     const rawDt = (ts - lastTimestamp) / 1000;
-    renderExhibit?.observeFrame(rawDt*1000);
+    if(!phoneDevice)renderExhibit?.observeFrame(rawDt*1000);
     lastTimestamp = ts;
 
     // Keep foreground playback on the simulation clock, even after a delayed frame.
@@ -942,68 +980,122 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
     const p = flight();
     state.t += dt;
-    if(state.t<p.T)syncWhistle(rawDt>0?dt/rawDt:state.speedFactor);
+    if(state.t<p.T && soundSwitch.checked && audio.track)audio.track(state.speedFactor);
     observedTime = Math.max(observedTime,Math.min(state.t,p.T));
 
     if (state.t >= p.T) {
       state.t = p.T;
       beginImpact();
-      if(soundSwitch.checked){
-        impactSound.currentTime=0;
-        impactSound.play().catch(()=>{});
-      }
+
       state.playing = false;
       stopAnimationLoop();
+      if(soundSwitch.checked)audio.land();
       updatePlayButtons();
       updateUI();
       return;
     }
 
     // Draw motion at display cadence. Batch readouts, SVG and timeline updates.
-    if(ts-lastReadingPaint>=80){
+    if(ts-lastReadingPaint>=(phoneDevice?125:80)){
       lastReadingPaint=ts;
-      updateUI();
-    }else{
-      drawTrajectory();
-    }
+      updateUI(true);
+    }else if(advanceOverlay)advanceOverlay();
+    else drawTrajectory();
     if(state.playing)animFrameId=requestAnimationFrame(animate);
   }
 
-  const launchSound=new Audio('assets/projectile-v2/harbour-launch.mp3');
-  launchSound.preload='auto';
-  launchSound.volume=.48;
-  const airSound=new Audio('assets/projectile-v2/air-descent.wav');
-  const impactSound=new Audio('assets/projectile-v2/quay-impact.mp3?v=attack61');
-  airSound.loop=false;airSound.preservesPitch=true;airSound.preload='auto';
-  impactSound.preload='auto';impactSound.volume=.38;
-  const whistleLength=3; // Seconds in the one-shot descent recording.
-  let whistleStarted=false,shotDuration=0;
-  airSound.volume=.20;
-  function syncWhistle(clockRate){
-    const offset=whistleLength-(shotDuration-state.t);
-    if(!soundSwitch.checked || offset<0 || offset>=whistleLength)return;
-    if(!whistleStarted){
-      whistleStarted=true;
-      airSound.currentTime=offset;
-      airSound.playbackRate=Math.max(.1,Math.min(2,clockRate));
-      airSound.play().catch(()=>{});
-    }else{
-      // Follow the simulation clock without seeking or retriggering the recording.
-      const correction=(offset-airSound.currentTime)*.65;
-      airSound.playbackRate=Math.max(.1,Math.min(2,clockRate+correction));
-    }
-  }
+  // Phones never construct HTML media elements or open audio files.
   const soundSwitch=byId('launchSound');
-  try{soundSwitch.checked=localStorage.getItem('projectile-launch-sound')!=='off';}catch{}
+  const AudioEngine=window.AudioContext || window.webkitAudioContext;
+  if(phoneDevice && !AudioEngine)soundSwitch.closest('.launch-sound').remove();
+  const soundKey=phoneDevice?'projectile.phone.cues':'projectile-launch-sound';
+  soundSwitch.checked=!phoneDevice;
+  try{
+    const saved=localStorage.getItem(soundKey);
+    if(saved!==null)soundSwitch.checked=saved==='on';
+  }catch{}
+  if(phoneDevice && !AudioEngine)soundSwitch.checked=false;
+  const audio=phoneDevice?phoneCues():desktopSound();
   soundSwitch.addEventListener('change',()=>{
-    if(!soundSwitch.checked){launchSound.pause();airSound.pause();whistleStarted=false;impactSound.pause();}
-    else if(state.playing)syncWhistle(state.speedFactor);
-    try{localStorage.setItem('projectile-launch-sound',soundSwitch.checked?'on':'off');}catch{}
+    if(soundSwitch.checked)audio.start(false,flight().T);
+    else audio.mute();
+    try{localStorage.setItem(soundKey,soundSwitch.checked?'on':'off');}catch{}
   });
+
+  function phoneCues(){
+    let context,output;
+    function enable(){
+      try{
+        if(!context){
+          context=new AudioEngine({latencyHint:'interactive'});
+          output=context.createGain();
+          output.connect(context.destination);
+        }
+        output.gain.value=1;
+        if(context.state!=='running')context.resume().catch(()=>{soundSwitch.checked=false;});
+        return true;
+      }catch{soundSwitch.checked=false;return false;}
+    }
+    function cue(from,to){
+      const tone=context.createOscillator(),gain=context.createGain(),t=context.currentTime;
+      tone.frequency.setValueAtTime(from,t);
+      tone.frequency.exponentialRampToValueAtTime(to,t+.068);
+      gain.gain.setValueAtTime(0,t);
+      gain.gain.linearRampToValueAtTime(.14,t+.003);
+      gain.gain.exponentialRampToValueAtTime(.0001,t+.084);
+      tone.connect(gain).connect(output);
+      tone.start(t);tone.stop(t+.09);
+    }
+    return {
+      start(firing){if(enable() && firing)cue(400,760);},
+      land(){if(context?.state==='running')cue(300,105);},
+      stop(){},
+      mute(){if(output)output.gain.value=0;}
+    };
+  }
+
+  function desktopSound(){
+    const launchSound=new Audio('assets/projectile-v2/harbour-launch.mp3');
+    launchSound.preload='auto';
+    launchSound.volume=.48;
+    const airSound=new Audio('assets/projectile-v2/air-descent.wav');
+    const impactSound=new Audio('assets/projectile-v2/quay-impact.mp3?v=attack61');
+    airSound.loop=false;airSound.preservesPitch=true;airSound.preload='auto';
+    impactSound.preload='auto';impactSound.volume=.38;
+    const whistleLength=3; // Seconds in the one-shot descent recording.
+    let whistleStarted=false,shotDuration=0;
+    airSound.volume=.20;
+    function syncWhistle(clockRate){
+      const offset=whistleLength-(shotDuration-state.t);
+      if(!soundSwitch.checked || offset<0 || offset>=whistleLength)return;
+      if(!whistleStarted){
+        whistleStarted=true;
+        airSound.currentTime=offset;
+        airSound.playbackRate=Math.max(.1,Math.min(2,clockRate));
+        airSound.play().catch(()=>{});
+      }else{
+        // Follow the simulation clock without seeking or retriggering the recording.
+        const correction=(offset-airSound.currentTime)*.65;
+        airSound.playbackRate=Math.max(.1,Math.min(2,clockRate+correction));
+      }
+    }
+    function stop(){airSound.pause();whistleStarted=false;}
+    return {
+      stop,track:syncWhistle,
+      start(firing,duration){
+        if(firing)impactSound.pause();
+        shotDuration=duration;
+        if(state.playing)syncWhistle(state.speedFactor);
+        if(firing){launchSound.currentTime=0;launchSound.play().catch(()=>{});}
+      },
+      land(){impactSound.currentTime=0;impactSound.play().catch(()=>{});},
+      mute(){stop();launchSound.pause();impactSound.pause();}
+    };
+  }
   function togglePauseResume() {
     const firing=needsLaunch() || (!state.playing && state.t >= flight().T);
     if (firing) {
-      view.launchFrame=launched && renderExhibit ? renderExhibit.cameraFrame() : null;
+      view.launchFrame=launched && renderExhibit?.cameraFrame ? renderExhibit.cameraFrame() : null;
       resetView();
 
       clearImpact();
@@ -1025,16 +1117,15 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       if (state.t >= p.T - 1e-6) state.t = 0;
       stopAnimationLoop();
       state.playing = true;
-      if(firing){impactSound.pause();shotDuration=p.T;}
-      syncWhistle(state.speedFactor);
-      if(firing && soundSwitch.checked){
-        launchSound.currentTime=0;
-        launchSound.play().catch(()=>{});
-      }
+      if(soundSwitch.checked)audio.start(firing,p.T);
       animFrameId = requestAnimationFrame(animate);
     }
     updatePlayButtons();
     updateUI();
+    if(state.playing && phoneDevice){
+      lastTimestamp=performance.now();
+      lastReadingPaint=lastTimestamp;
+    }
   }
 
   function syncAngleRange() {
@@ -1158,7 +1249,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     if(stationHover){stationHover=null;updateStationValue();paintCues();}
   });
   const stationToggle=byId('toggleRigInset');
-  stationToggle.hidden=!renderExhibit;
+  stationToggle.hidden=phoneDevice || !renderExhibit;
   stationToggle.addEventListener('click',()=>{
     renderExhibit.stationOpen=byId('rigInset').hidden;
     if(phoneView.matches && renderExhibit.stationOpen){ballInset.hidden=true;insetToggle.setAttribute('aria-pressed','false')}
