@@ -441,7 +441,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const loadedScripts=new Set();
   async function loadScene(){
     for(const src of ['assets/seawater/three.min.js','preview/projectile-assets/earth-cut.js?v=port130',
-      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=impact131']){
+      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=pip132']){
       if(loadedScripts.has(src))continue;
       await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
@@ -845,7 +845,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const reading=model.R.toFixed(2)+' m';
     if(landingRange.textContent!==reading)landingRange.textContent=reading;
     const width=landingRange.offsetWidth,height=landingRange.offsetHeight;
-    const insetBounds=ballInset.hidden?null:ballInset.getBoundingClientRect();
+    // Read inset geometry only once, before the range label changes position.
+    const insetBounds=ballInset.hidden?null:{
+      left:ballInset.offsetLeft,top:ballInset.offsetTop,
+      width:ballInset.offsetWidth,height:ballInset.offsetHeight
+    };
     const key=[w,h,end.x,end.y,model.R,model.T,width,height,view.yaw,view.pitch,view.zoom,insetBounds?.width,insetBounds?.height].join('/');
     if(key===rangeLayoutKey)return;
     rangeLayoutKey=key;
@@ -854,14 +858,19 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       const point=posAtTime(model.T*i/80,model);
       curve.push(project(point.x,point.y));
     }
-    let best=-Infinity;
+    let best=-Infinity,bestX,bestY;
     for(const [dx,dy] of [[12,15],[-width-12,15],[12,-height-13],[-width-12,-height-13],[12,-height/2],[-width-12,-height/2]]){
       const x=Math.max(3,Math.min(w-width-3,end.x+dx)),y=Math.max(3,Math.min(h-height-3,end.y+dy));
       const clearance=Math.min(...curve.map(q=>Math.hypot(Math.max(x-q.x,0,q.x-x-width),Math.max(y-q.y,0,q.y-y-height))));
       if(!renderExhibit && y+height>h-30)continue;
-      const underInset=!ballInset.hidden && x<ballInset.offsetLeft+ballInset.offsetWidth && x+width>ballInset.offsetLeft && y<ballInset.offsetTop+ballInset.offsetHeight && y+height>ballInset.offsetTop;
+      const underInset=insetBounds && x<insetBounds.left+insetBounds.width && x+width>insetBounds.left &&
+        y<insetBounds.top+insetBounds.height && y+height>insetBounds.top;
       const score=Math.min(20,clearance)-(underInset?100:0);
-      if(score>best){best=score;landingRange.style.left=x+'px';landingRange.style.top=y+'px';}
+      if(score>best){best=score;bestX=x;bestY=y;}
+    }
+    if(bestX!==undefined){
+      landingRange.style.left=bestX+'px';
+      landingRange.style.top=bestY+'px';
     }
   }
   let impactStart=null,impactFrame=0;
@@ -881,7 +890,9 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       renderExhibit?.observeFrame(now-previousImpactTime);previousImpactTime=now;
       const finished=now-impactStart>=(renderExhibit?.impactDurationMs ?? 650);
       if(finished)impactFrame=0;
-      drawTrajectory();
+      // Only the world animates after contact. Input and resize handlers still
+      // request a complete draw, refreshing camera, HUD and both insets.
+      if(finished || !renderExhibit?.stepImpact?.((now-impactStart)/1000))drawTrajectory();
       if(finishReadouts){
         finishReadouts=false;
         updateUI(false);
@@ -891,7 +902,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     impactFrame=requestAnimationFrame(fade);
   }
   function paintCues(){
-    renderExhibit?.setCueOpacity(1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame);
+    renderExhibit?.setCueOpacity(1,stationDrag?.key ?? modelDrag?.key ?? stationHover ?? hoverCue,!impactFrame || variant==='B');
   }
   let lastInsetPaint=-Infinity;
   function drawSideTrajectory() {
@@ -912,7 +923,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
     const frameTime=performance.now();
-    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=32;
+    const insetDue= (!state.playing && (variant==='B' || !impactFrame)) || frameTime-lastInsetPaint>=32;
     const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
     if(inset)lastInsetPaint=frameTime;
     if(ballInset.hidden)lastInsetPaint=-Infinity;
@@ -1016,7 +1027,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const toPxX = x => start+x*scale;
     const toPxY = y => floor-y*scale;
     const frameTime=performance.now();
-    const insetDue= (!state.playing && !impactFrame) || frameTime-lastInsetPaint>=32;
+    const insetDue= (!state.playing && (variant==='B' || !impactFrame)) || frameTime-lastInsetPaint>=32;
     const inset=!ballInset.hidden && insetDue ? setupCanvas(insetCanvas) : null;
     if(inset)lastInsetPaint=frameTime;
     if(ballInset.hidden)lastInsetPaint=-Infinity;
@@ -1296,7 +1307,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const chartCursors=charts.querySelectorAll('.scrub-line');
   const endLabels=charts.querySelectorAll('.end-time');
   let chartsVisible=true;
-  const chartObserver=new IntersectionObserver(([entry])=>{chartsVisible=entry.isIntersecting});
+  let pendingPlots=false;
+  const chartObserver=new IntersectionObserver(([entry])=>{
+    chartsVisible=entry.isIntersecting;
+    if(chartsVisible && pendingPlots)updateUI(false);
+  },{rootMargin:variant==='B'?'24px 0px':'0px'});
   chartObserver.observe(document.querySelector('.flight-charts'));
   const speedChart=document.querySelector('.speed-chart');
   let tickLayout='';
@@ -1355,9 +1370,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   if(!flightPhase) return;
   const stage = !launched ? ["Ready to launch","準備發射"] : !p.T ? ['No flight','沒有飛行階段'] : !t ? ['Launch','發射一刻'] : t>=p.T ? ['At impact','觸地一刻'] : Math.abs(vy)<1e-8 ? ['Highest point','最高點'] : vy>0 ? ['Rising','上升中'] : ['Falling','下降中'];
   flightPhase.textContent=t>=p.T && launched && p.T>0
-    ?labLanguage.pick('Landed · Drag a graph to review','已落地 · 拖動圖表重溫')
+    ?(variant==='B' && phoneView.matches ? labLanguage.pick('Landed','已落地')
+       :labLanguage.pick('Landed · Drag a graph to review','已落地 · 拖動圖表重溫'))
     :labLanguage.pick(...stage);
-  if(!chartsVisible && state.playing)return;
+  if(pendingPlots || (!chartsVisible && state.playing))return;
   const limit=Math.max(5,5*Math.ceil(Math.max(p.vx,Math.abs(p.vy0),Math.abs(p.vy0-gravity*p.T))/5));
   const x=49+278*(p.T?t/p.T:0);
   const level=value=>56-40*value/limit;
@@ -1426,14 +1442,15 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const curT = p.T > 0 ? Math.min(state.t, p.T) : 0;
     const cur = posAtTime(curT, p);
 
-    if(chartsVisible || !state.playing){
+    pendingPlots=variant==='B' && !redraw && !chartsVisible;
+    if(!pendingPlots && (chartsVisible || !state.playing)){
       for(const cursor of chartCursors){
         cursor.setAttribute('d',launched?'M'+(49+278*ratio)+' 12V100':'');
       }
       for(const tick of endLabels)tick.style.opacity=complete?'1':'0';
     }
     updateFlightPanels(p,curT,cur.vy);
-    if(chartsVisible || !state.playing)drawSpeedChart(p,curT);
+    if(!pendingPlots && (chartsVisible || !state.playing))drawSpeedChart(p,curT);
     timeLabel.textContent=curT.toFixed(2)+(complete?" / "+p.T.toFixed(2):"")+" s";
     timeReading.value = curT.toFixed(2) + " s";
     xReading.value = cur.x.toFixed(1) + " m";

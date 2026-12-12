@@ -393,6 +393,13 @@ function createProjectileExhibit(canvas) {
   }
   function ease(t){t=Math.max(0,Math.min(1,t));return t*t*t*(10+t*(-15+6*t));}
   let lastFrame,stationFlightKey=null;
+  let impactView=null;
+  function paintImpact(landed,age,size,h){
+    drawImpact(landed?age:-1,size);
+    frameStain(flightCamera,h,size,age,landed);
+    if(landed)for(const update of impactBatches)update(flightCamera);
+    if(fetchEnabled && landed)showFetch(age,size,h);
+  }
   function render({w,h,start,muzzleY,x,y,theta,size,view,flight,ready,preview,impactAge,editSpeed,editable}){
     const ratio=Math.max(.4,Math.min(devicePixelRatio||1,phoneView.matches?1:1.35,Math.sqrt(1600000/(w*h)))*qualityScale);
     if(w!==previousWidth || h!==previousHeight || ratio!==previousRatio){
@@ -499,12 +506,10 @@ function createProjectileExhibit(canvas) {
     lastFrame={yaw,pitch,zoom,offset:flightCamera.position.clone().sub(ground).divideScalar(size)};
 
     cat.visible=fetchedBall.visible=false;ball.visible=true;
-    drawImpact(landed?impactAge:-1,size);
+    if(variant==='B')impactView=landed && impactAge>=0?{size,h,my,flight,mx,qualityScale}:null;
     pendingSetup.visible=false;
     pendingSetup.visible=Boolean(setup);
-    frameStain(flightCamera,h,size,impactAge,landed);
-    if(landed)for(const update of impactBatches)update(flightCamera);
-    if(fetchEnabled && landed)showFetch(impactAge,size,h);
+    paintImpact(landed,impactAge,size,h);
     const activeRig=setup?pendingSetup:rig;
     const depth=-activeRig.position.clone().applyMatrix4(flightCamera.matrixWorldInverse).z;
     const pixelsPerMetre=h*flightCamera.projectionMatrix.elements[5]*size/(2*Math.max(1,depth));
@@ -737,6 +742,17 @@ function createProjectileExhibit(canvas) {
       document.documentElement.classList.toggle('economy-render',qualityScale<.8);
       slowMs=fastMs=0;
     }
+  };
+  if(variant==='B')render.stepImpact=age=>{
+    if(!impactView || impactView.qualityScale!==qualityScale || fetchEnabled)return false;
+    const {size,h,my,flight,mx}=impactView;
+    const night=document.documentElement.dataset.theme==='tech';
+    const floor=my-flight.y0*size-ball.scale.x;
+    placeHarbour(rig.position.x,floor,size,night);
+    updateEarth(size,floor,rig.position.y-1.118*size,rig.position.x,ball,night,mx,flight.time,flight.vx,age);
+    paintImpact(true,age,size,h);
+    renderer.render(scene,flightCamera);
+    return true;
   };
   render.impactDurationMs=fetchEnabled?4750:1650;
   render.cameraFrame=()=>lastFrame;
