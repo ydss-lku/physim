@@ -270,7 +270,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const measured=new WeakMap();
   function setupCanvas(canvas) {
     const parent=canvas.parentElement;
-    const rect=variant && state.playing && measured.has(parent)?measured.get(parent):parent.getBoundingClientRect();
+    const rect=variant && (state.playing || (variant==='B' && impactFrame)) && measured.has(parent)?measured.get(parent):parent.getBoundingClientRect();
     if(variant)measured.set(parent,rect);
     const dpr=Math.min(window.devicePixelRatio||1,1.5);
     const w = Math.max(1, Math.floor(rect.width));
@@ -425,6 +425,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }catch{}
   if(variant){
     installTrialPicker(modePicker);
+    if(variant==='B'){
+      // End-of-flight labels change width. Bound layout invalidation to each
+      // full-width row instead of remeasuring the entire simulation.
+      for(const row of document.querySelectorAll('.flight-charts,.metrics,.flight-phase,.workspace .transport')){
+        row.style.contain='inline-size layout';
+      }
+    }
     preference=variant==='C'?'2d':'3d';
     for(const img of plates)img.addEventListener('load',()=>{if(!state.playing)updateUI()});
   }
@@ -434,7 +441,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   const loadedScripts=new Set();
   async function loadScene(){
     for(const src of ['assets/seawater/three.min.js','preview/projectile-assets/earth-cut.js?v=port130',
-      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=port130']){
+      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=impact131']){
       if(loadedScripts.has(src))continue;
       await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
@@ -831,9 +838,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   let rangeLayoutKey=null;
   function placeRange(model,project,w,h){
     const end=project(model.R,0);
-    landingRange.hidden=!(launched && model.T>0 && state.t>=model.T && !state.playing &&
+    const hideRange=!(launched && model.T>0 && state.t>=model.T && !state.playing &&
       end.x>=0 && end.x<=w && end.y>=0 && end.y<=h);
-    if(landingRange.hidden){rangeLayoutKey=null;return;}
+    if(landingRange.hidden!==hideRange)landingRange.hidden=hideRange;
+    if(hideRange){rangeLayoutKey=null;return;}
     const reading=model.R.toFixed(2)+' m';
     if(landingRange.textContent!==reading)landingRange.textContent=reading;
     const width=landingRange.offsetWidth,height=landingRange.offsetHeight;
@@ -865,11 +873,20 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     clearImpact();
 
     impactStart=performance.now();
+    // The impact loop owns the next frame. Cancelling it on reset, seek or
+    // replay also cancels any pending readout work for the old flight.
+    let finishReadouts=variant==='B';
     let previousImpactTime=impactStart;
     function fade(now){
       renderExhibit?.observeFrame(now-previousImpactTime);previousImpactTime=now;
-      if(now-impactStart>=(renderExhibit?.impactDurationMs ?? 650)){impactFrame=0;drawTrajectory();return;}
-      drawTrajectory();impactFrame=requestAnimationFrame(fade);
+      const finished=now-impactStart>=(renderExhibit?.impactDurationMs ?? 650);
+      if(finished)impactFrame=0;
+      drawTrajectory();
+      if(finishReadouts){
+        finishReadouts=false;
+        updateUI(false);
+      }
+      if(!finished)impactFrame=requestAnimationFrame(fade);
     }
     impactFrame=requestAnimationFrame(fade);
   }
@@ -1373,10 +1390,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   });
 }
   let lastReadingPaint=-Infinity;
-  function updateUI() {
+  function updateUI(redraw=true) {
     const readings=launched?state:draft;
     const p = calcPhysics(readings.theta,readings.v0,readings.y0,gravity);
-    if(!state.playing || state.t===0){
+    if(redraw && (!state.playing || state.t===0)){
       valTheta.textContent = `${draft.theta > 0 ? "+" : ""}${draft.theta}°`;
       if(displayedPresetSpeed!==draft.v0){
         for(const preset of speedPresets)preset.setAttribute('aria-pressed',String(Number(preset.value)===draft.v0));
@@ -1422,7 +1439,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     xReading.value = cur.x.toFixed(1) + " m";
     yReading.value = cur.y.toFixed(1) + " m";
 
-    drawTrajectory();
+    if(redraw)drawTrajectory();
     if (angleAnalysis.open && (!state.playing || state.t===0)) {
       if (state.chart === "r") drawAngleChart(rCanvas, "R");
       else drawAngleChart(hCanvas, "H");
@@ -1482,8 +1499,15 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       }
       state.playing = false;
       stopAnimationLoop();
-      updatePlayButtons();
-      updateUI();
+      if(variant==='B'){
+        // Render contact, the range label and all particle layers immediately.
+        // Avoid invalidating the entire layout before reading canvas dimensions.
+        drawTrajectory();
+        updatePlayButtons();
+      }else{
+        updatePlayButtons();
+        updateUI();
+      }
       return;
     }
 

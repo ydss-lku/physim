@@ -207,7 +207,20 @@ function createProjectileExhibit(canvas) {
   const splinters=new T.Group();scene.add(splinters);
   const chipShape=new T.IcosahedronGeometry(1,0);
   const chipMaterials=[0x353d40,0x756d62,0x525e60].map(color=>new T.MeshStandardMaterial({color,roughness:.83,flatShading:true}));
+  // All eleven fragments share the same shape. Preserve their individual
+  // colours and transforms but submit one draw instead of eleven for B.
+  const fragments=variant==='B'?new T.InstancedMesh(chipShape,
+    new T.MeshStandardMaterial({roughness:.83,flatShading:true}),11):null;
+  if(fragments){
+    fragments.frustumCulled=false;
+    fragments.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    splinters.add(fragments);
+  }
   const chips=Array.from({length:11},(_,i)=>{
+    if(fragments){
+      fragments.setColorAt(i,chipMaterials[i%3].color);
+      return new T.Object3D();
+    }
     const chip=new T.Mesh(chipShape,chipMaterials[i%3]);splinters.add(chip);return chip;
   });
   // Use the original three-frame, direction-specific Pompom artwork from Spelling Bee-ker.
@@ -287,7 +300,9 @@ function createProjectileExhibit(canvas) {
         chip.rotation.set(i+u*5.6,a+u*3.8,i*.7+u*4);
         const fade=Math.max(0,1-Math.max(0,t-airtime)/.20);
         chip.scale.set(.23*fade,.088*fade,(.10+i%3*.026)*fade);
+        if(fragments){chip.updateMatrix();fragments.setMatrixAt(i,chip.matrix);}
       });
+      if(fragments)fragments.instanceMatrix.needsUpdate=true;
       burst.scale.setScalar(Math.max(size,Math.min(13,height*.017)*pixel));
     }
   }
@@ -337,7 +352,8 @@ function createProjectileExhibit(canvas) {
   const impactBatches=[
     dustBatch(burst,[core,...sparks]),dustBatch(burst,[...dust,...drift]),dustBatch(wave,curls)
   ];
-  {
+  let primeImpact=variant==='B';
+  if(!primeImpact){
     const warm=()=>{
       const materials=new T.Group();
       for(const obj of [stain,...burst.children,...wave.children,...chips.slice(0,3)]){
@@ -515,6 +531,27 @@ function createProjectileExhibit(canvas) {
       if(stationKey===null || stationKey!==stationFlightKey)drawStation();
       stationFlightKey=stationKey;
     }else stationFlightKey=null;
+    if(primeImpact){
+      // Compile with the live scene's lights and fog and allocate the actual
+      // vertex buffers once. The normal full clear below erases this scissor.
+      primeImpact=false;
+      const parts=[stain,burst,wave,splinters];
+      const meshes=[stain];
+      const saved=renderer.getScissor(new T.Vector4());
+      const clipped=renderer.getScissorTest();
+      try{
+        for(const part of parts)part.visible=true;
+        for(const mesh of meshes)mesh.frustumCulled=false;
+        renderer.setScissor(0,0,1,1);
+        renderer.setScissorTest(true);
+        renderer.render(scene,flightCamera);
+      }finally{
+        renderer.setScissor(saved);
+        renderer.setScissorTest(clipped);
+        for(const mesh of meshes)mesh.frustumCulled=true;
+        for(const part of parts)part.visible=false;
+      }
+    }
     renderer.render(scene,flightCamera);
     const project=function(horizontal,height,z=0){
       v.set(mx+horizontal*size,my+(height-flight.y0)*size,z*size).project(flightCamera);
