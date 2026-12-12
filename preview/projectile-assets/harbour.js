@@ -202,6 +202,23 @@ if(z<0)crane(x-12,z);
     }
   }
   district.add(yard);
+  const water=harbourWater(T);
+  const sea=new T.Mesh(new T.CircleGeometry(1300,96),water);
+  sea.rotation.x=-Math.PI/2;sea.position.y=-6.6;district.add(sea);
+  const skies=['day','dusk'].map(mood=>{
+    const tex=new T.TextureLoader().load('preview/projectile-assets/harbour-light-'+mood+'.webp');
+    tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;return tex;
+  });
+  scene.fog=new T.FogExp2(0x789299,.003);
+  return function place(x,y,size,night){
+    water.uniforms.time.value=performance.now()*.001;water.uniforms.dusk.value=night?1:0;
+    district.position.set(x,y,0);district.scale.setScalar(size);
+    scene.fog.density=.00225/size;scene.fog.color.setHex(night?0x909da5:0xa8b9bd);
+    scene.background=skies[night?1:0];
+  };
+}
+
+function harbourWater(T){
   // Break up reflections into bands of wind ripples, anchored to harbour metres.
   const water=new T.ShaderMaterial({
     uniforms:{time:{value:0},dusk:{value:0}},
@@ -229,17 +246,5 @@ if(z<0)crane(x-12,z);
         #include <colorspace_fragment>
       }`
   });
-  const sea=new T.Mesh(new T.CircleGeometry(1300,96),water);
-  sea.rotation.x=-Math.PI/2;sea.position.y=-6.6;district.add(sea);
-  const skies=['day','dusk'].map(mood=>{
-    const tex=new T.TextureLoader().load('preview/projectile-assets/harbour-light-'+mood+'.webp');
-    tex.mapping=T.EquirectangularReflectionMapping;tex.colorSpace=T.SRGBColorSpace;return tex;
-  });
-  scene.fog=new T.FogExp2(0x789299,.003);
-  return function place(x,y,size,night){
-    water.uniforms.time.value=performance.now()*.001;water.uniforms.dusk.value=night?1:0;
-    district.position.set(x,y,0);district.scale.setScalar(size);
-    scene.fog.density=.00225/size;scene.fog.color.setHex(night?0x909da5:0xa8b9bd);
-    scene.background=skies[night?1:0];
-  };
+  return water;
 }

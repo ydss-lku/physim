@@ -132,7 +132,12 @@ function createProjectileExhibit(canvas) {
   scene.add(new T.HemisphereLight(0xc4deef,0x645444,1.12));
   const rim=new T.DirectionalLight(0xafcfe4,.94);rim.position.set(140,180,-250);scene.add(rim);
   const sunOffset=new T.Vector3(-38,34,-49);scene.add(key.target);
-  const placeHarbour=createHarbour(T,scene);
+  const placeHarbour=variant==='B'?createBakedHarbour(T,scene):createHarbour(T,scene);
+  if(variant){
+    // Static port geometry follows the district transform, never an individual animation.
+    const district=scene.children[scene.children.length-1];
+    district.traverse(node=>{if(node!==district && node.isMesh){node.updateMatrix();node.matrixAutoUpdate=false;}});
+  }
   const updateEarth=createEarthCut(T,scene);
   let previousWidth=0, previousHeight=0, previousRatio=0;
   let cachedAngle, bounds;
@@ -490,7 +495,8 @@ function createProjectileExhibit(canvas) {
     const keepOpen=stationCanvas.hasPointerCapture(stationPointer.value);
     const autoOpen=!ready && (keepOpen || pixelsPerMetre*3.5<=(stationPanel.hidden?95:112));
     stationPanel.hidden=!(render.stationOpen ?? (!phoneView.matches && autoOpen));
-    stationToggle.setAttribute('aria-pressed',String(!stationPanel.hidden));
+    if(stationToggle.getAttribute('aria-pressed')!==String(!stationPanel.hidden))
+      stationToggle.setAttribute('aria-pressed',String(!stationPanel.hidden));
     if(!stationPanel.hidden){
       const width=stationCanvas.clientWidth,height=stationCanvas.clientHeight;
       const thetaRad=(setup?setup.theta:theta)*Math.PI/180;

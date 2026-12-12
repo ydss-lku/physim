@@ -1,3 +1,121 @@
+// Opt-in comparison only. Leave the user's regular Auto / 3D / 2D preference untouched.
+const trial = new URLSearchParams(location.search).get('trial')?.toUpperCase();
+const variant = ['A','B','C'].includes(trial) ? trial : null;
+const portPath='preview/projectile-assets/port129/';
+function installTrialPicker(picker){
+  picker.setAttribute('aria-label','Rendering comparison / 渲染比較');
+  const names=['Three.js','Blender 3D','Blender 2.5D'];
+  for(const [i,button] of [...picker.querySelectorAll('button')].entries()){
+    const id='ABC'[i];
+    button.value=button.textContent=id;
+    button.title=id+' · '+names[i];
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-pressed',String(id===variant));
+    button.onclick=()=>{
+      if(id===variant)return;
+      const url=new URL(location.href);
+      url.searchParams.set('setup',[draft.theta,draft.v0,draft.y0].join(','));
+      url.searchParams.set('trial',id);
+      location.assign(url);
+    };
+  }
+  const heading=document.querySelector('.stage-heading h2');
+  heading.textContent=names['ABC'.indexOf(variant)];
+  document.title=variant+' · '+heading.textContent+' | Projectile Motion v2';
+}
+const loadPlate=(file)=>{const img=new Image();img.src=portPath+file+'.webp';return img;};
+const plates=variant==='C'?[loadPlate('skyline'),loadPlate('terminal')]:[];
+let portMesh;
+async function loadPort(){
+  const [res,texture]=await Promise.all([fetch(portPath+'terminal.bin'),new THREE.TextureLoader().loadAsync(portPath+'light.webp')]);
+  if(!res.ok)throw new Error('Terminal geometry unavailable');
+  const data=new Float32Array(await res.arrayBuffer());
+  const buf=new THREE.InterleavedBuffer(data,5);
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.InterleavedBufferAttribute(buf,3,0));
+  geometry.setAttribute('uv',new THREE.InterleavedBufferAttribute(buf,2,3));
+  const indices=[];
+  for(let i=0;i<buf.count;i+=4)indices.push(i,i+1,i+2,i,i+2,i+3);
+  geometry.setIndex(indices);
+  if(THREE.SRGBColorSpace)texture.colorSpace=THREE.SRGBColorSpace;
+  else texture.encoding=THREE.sRGBEncoding;
+  texture.anisotropy=4;
+  portMesh=new THREE.Mesh(geometry,new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+}
+function createBakedHarbour(T,scene){
+  const docks=new T.Group();
+  scene.add(docks);
+  const skies=['day','dusk'].map(m=>{
+    const t=new T.TextureLoader().load('preview/projectile-assets/harbour-light-'+m+'.webp');
+    t.mapping=T.EquirectangularReflectionMapping;
+    if(T.SRGBColorSpace)t.colorSpace=T.SRGBColorSpace;else t.encoding=T.sRGBEncoding;
+    return t;
+  });
+  // Keep the channel clear at both ends and the full orbital camera path unobstructed.
+  for(const [x,z,turn] of [[-60,-115,0],[120,-115,0],[300,-115,0],[60,160,Math.PI],[240,160,Math.PI],[-138,30,Math.PI/2],[376,26,-Math.PI/2]]){
+    const pier=portMesh.clone();pier.position.set(x,-3,z);pier.rotation.y=turn;docks.add(pier);
+  }
+  const cityTex=new T.TextureLoader().load(portPath+'skyline.webp');
+  if(T.SRGBColorSpace)cityTex.colorSpace=T.SRGBColorSpace;else cityTex.encoding=T.sRGBEncoding;
+  const skyline=new T.Mesh(new T.PlaneGeometry(250,100),new T.MeshBasicMaterial({map:cityTex,alphaTest:.45,side:T.DoubleSide,toneMapped:false}));
+  for(let i=0;i<8;i++){
+    const theta=i*Math.PI/4;
+    const city=skyline.clone();
+    city.position.set(105+Math.sin(theta)*290,40,Math.cos(theta)*290);
+    city.rotation.y=theta+Math.PI;docks.add(city);
+  }
+  const sea=new T.Mesh(new T.CircleGeometry(1000,56),harbourWater(T));
+  sea.rotation.x=-Math.PI/2;sea.position.y=-6.6;docks.add(sea);
+  scene.fog=new T.FogExp2(0x86a4b0,.0029);
+  return (x,y,size,night)=>{
+    docks.position.set(x,y,0);docks.scale.setScalar(size);
+    scene.fog.density=.0029/size;scene.background=skies[night?1:0];
+    sea.material.uniforms.time.value=performance.now()*.001;
+    sea.material.uniforms.dusk.value=night?1:0;
+  };
+}
+
+function drawPlates(ctx,w,h,x,t,floor){
+  const night=document.documentElement.dataset.theme==='tech';
+  const zoom=1+.10*(1-Math.min(1,t/.65))**2;
+  const horizon=floor-h*.21;
+  const sky=ctx.createLinearGradient(0,0,0,horizon);
+  sky.addColorStop(0,night?'#0b233b':'#487fa4');
+  sky.addColorStop(.66,night?'#556788':'#95c7d3');
+  sky.addColorStop(1,night?'#f5a26e':'#ffe4bd');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+  const glow=ctx.createRadialGradient(w*.71,horizon*.63,0,w*.71,horizon*.63,h*.54);
+  glow.addColorStop(0,'#ffdea284');glow.addColorStop(1,'#ffd99e00');
+  ctx.fillStyle=glow;ctx.fillRect(0,0,w,horizon);
+  function layer(img,width,base,travel,opacity){
+    if(!img.naturalWidth)return;
+    const height=width*img.naturalHeight/img.naturalWidth;
+    ctx.globalAlpha=opacity;
+    ctx.drawImage(img,(w-width)/2+travel*(.5-x),base-height,width,height);
+    ctx.globalAlpha=1;
+  }
+  layer(plates[0],Math.max(w*1.15,h*1.22),horizon+10,w*.1,night?.62:.52);
+  const sea=ctx.createLinearGradient(0,horizon,0,floor);
+  sea.addColorStop(0,'#778a98');sea.addColorStop(1,'#13364a');
+  ctx.fillStyle=sea;ctx.fillRect(0,horizon,w,floor-horizon);
+  layer(plates[1],Math.max(w*1.16,h*1.6)*zoom,horizon+h*.08,w*.15,.90);
+  ctx.fillStyle='#d6f4fa38';
+  for(let i=0;i<48;i++){
+    const rx=(i*.618%1)*w-10+5*Math.sin(t*3+i);
+    ctx.fillRect(rx,horizon+h*(.08+.116*(i*.347%1)),8+i%29,.8);
+  }
+}
+function paintDeck(ctx,w,y){
+  ctx.fillStyle='#142633';ctx.fillRect(0,y,w,42);
+  ctx.fillStyle='#617b86';ctx.fillRect(0,y,w,5);
+  ctx.fillStyle='#9ed4d2';ctx.fillRect(0,y,w,1.5);
+  ctx.fillStyle='#0d1924';
+  for(let x=0;x<w;x+=48)ctx.fillRect(x,y,2,36);
+  ctx.fillStyle='#d79c4a';
+  for(let x=4;x<w;x+=24)ctx.fillRect(x,y+6,13,2);
+}
+
+
   const gravity = 9.8;
 const chartInk = {};
 function refreshChartInk() {
@@ -118,8 +236,11 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   // ====== Canvas 工具 ======
   const phoneView=matchMedia("(max-width: 640px), (max-height: 520px) and (pointer: coarse)");
+  const measured=new WeakMap();
   function setupCanvas(canvas) {
-    const rect = canvas.parentElement.getBoundingClientRect();
+    const parent=canvas.parentElement;
+    const rect=variant && state.playing && measured.has(parent)?measured.get(parent):parent.getBoundingClientRect();
+    if(variant)measured.set(parent,rect);
     const dpr=Math.min(window.devicePixelRatio||1,1.5);
     const w = Math.max(1, Math.floor(rect.width));
     const h = Math.max(1, Math.floor(rect.height));
@@ -271,13 +392,18 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const saved=localStorage.getItem(preferenceKey);
     if(modes.includes(saved))preference=saved;
   }catch{}
+  if(variant){
+    installTrialPicker(modePicker);
+    preference=variant==='C'?'2d':'3d';
+    for(const img of plates)img.addEventListener('load',()=>{if(!state.playing)updateUI()});
+  }
   let cachedScene=null;
   let loadingScene=false;
   let unavailable=false;
   const loadedScripts=new Set();
   async function loadScene(){
     for(const src of ['assets/seawater/three.min.js','preview/projectile-assets/earth-cut.js?v=hybrid125',
-      'preview/projectile-assets/harbour.js?v=hybrid125','preview/projectile-assets/exhibit.js?v=lab128']){
+      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=abc129']){
       if(loadedScripts.has(src))continue;
       await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
@@ -292,11 +418,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       });
       loadedScripts.add(src);
     }
+    if(variant==='B')await loadPort();
     return createProjectileExhibit(document.getElementById('exhibitCanvas'));
   }
   function refreshPicker(){
     for(const button of modePicker.querySelectorAll('button')){
       button.disabled=state.playing || loadingScene;
+      if(variant)continue;
       button.classList.toggle('auto-target',preference==='auto' && button.value===(renderExhibit?'3d':'2d'));
       button.setAttribute('aria-pressed',String(button.value===preference));
     }
@@ -344,6 +472,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   modePicker.addEventListener('click',event=>{
     const button=event.target.closest('button');
     if(!button || button.disabled)return;
+    if(variant)return;
     try{localStorage.setItem(preferenceKey,button.value);}catch{}
     chooseView(button.value);
   });
@@ -364,9 +493,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     ctx.fillRect(0,base,w,h-base);
     ctx.fillStyle='#77dacc';
     ctx.fillRect(0,base,w,2);
+    if(variant==='C')paintDeck(ctx,w,base);
     const stride=Math.max(10,Math.ceil(42/(scale*10))*10);
     ctx.lineWidth=1;
-    ctx.strokeStyle='rgba(187,228,245,.14)';
+    ctx.strokeStyle=variant==='C'?'rgba(213,230,244,.08)':'rgba(187,228,245,.14)';
     ctx.beginPath();
     const grid=stride*scale;
     for(let x=start;x<w;x+=grid){ctx.moveTo(x,52);ctx.lineTo(x,base)}
@@ -753,7 +883,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
     placeRange(p,project,w,h);
     ctx.clearRect(0,0,w,h);
-
+    if(variant==='C')drawPlates(ctx,w,h,p.T?state.t/p.T:0,state.t,floor+7);
     ctx.fillStyle=chartInk.grid;
     function path(model,end,color,dash,startTime=0,width=2,outline=false){
       ctx.beginPath();
@@ -858,13 +988,13 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     placeRange(p,project,w,h);
     stationLaunch.disabled=(!ready && !canOrbit) || btnLaunch.disabled;
     if(!canOrbit)stationHover=null;
-    if(!state.playing || state.t===0){
+    if((!state.playing && !(variant && impactFrame)) || state.t===0){
       updateStationValue();
       placeRigHints(w,h);
     }
     ctx.clearRect(0,0,w,h);
-    const styles = getComputedStyle(document.querySelector(".shell"));
-    const colors = ["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
+    const styles = inset && getComputedStyle(document.querySelector(".shell"));
+    const colors = inset && ["--horizontal","--vertical","--resultant"].map(key=>styles.getPropertyValue(key).trim());
     ctx.fillStyle=chartInk.grid;
     function path(model,end,color,dash,startTime=0,width=2,outline=false){
       ctx.beginPath();
@@ -1115,6 +1245,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       if(svg.hasPointerCapture(event.pointerId))seek(event);
     });
   }
+  const chartCursors=charts.querySelectorAll('.scrub-line');
+  const endLabels=charts.querySelectorAll('.end-time');
   let chartsVisible=true;
   const chartObserver=new IntersectionObserver(([entry])=>{chartsVisible=entry.isIntersecting});
   chartObserver.observe(document.querySelector('.flight-charts'));
@@ -1247,10 +1379,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const cur = posAtTime(curT, p);
 
     if(chartsVisible || !state.playing){
-      for(const cursor of charts.querySelectorAll('.scrub-line')){
+      for(const cursor of chartCursors){
         cursor.setAttribute('d',launched?'M'+(49+278*ratio)+' 12V100':'');
       }
-      for(const tick of charts.querySelectorAll('.end-time'))tick.style.opacity=complete?'1':'0';
+      for(const tick of endLabels)tick.style.opacity=complete?'1':'0';
     }
     updateFlightPanels(p,curT,cur.vy);
     if(chartsVisible || !state.playing)drawSpeedChart(p,curT);
@@ -1436,7 +1568,15 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     }
   }
 
+  let pendingInput=0;
   function onParamChanged() {
+    // Combine coalesced pointer updates before repainting the model and the charts.
+    if(variant && (modelDrag || stationDrag || sideDrag)){
+      if(!pendingInput)pendingInput=requestAnimationFrame(()=>{
+        pendingInput=0;updatePlayButtons();updateUI();
+      });
+      return;
+    }
 
     updatePlayButtons();
     updateUI();
@@ -1729,9 +1869,18 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   }
   angleAnalysis.addEventListener('toggle',updateUI);
   syncAngleRange();
+  if(variant){
+    const values=new URLSearchParams(location.search).get('setup')?.split(',').map(Number);
+    if(values?.length===3 && values.every(Number.isInteger)){
+      changeSetting(sliderY0,values[2]);
+      changeSetting(sliderTheta,values[0]);
+      changeSetting(sliderV0,values[1]);
+    }
+  }
   selectChart(state.chart);
-  const ro = new ResizeObserver(() => updateUI());
+  const ro = new ResizeObserver(entries=>{for(const entry of entries)measured.delete(entry.target);updateUI()});
   ro.observe(trajCanvas.parentElement);
+  if(variant)ro.observe(insetCanvas.parentElement);
   ro.observe(hCanvas.parentElement);
   ro.observe(rCanvas.parentElement);
 
