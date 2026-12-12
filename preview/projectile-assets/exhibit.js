@@ -138,7 +138,7 @@ function createProjectileExhibit(canvas) {
     const district=scene.children[scene.children.length-1];
     district.traverse(node=>{if(node!==district && node.isMesh){node.updateMatrix();node.matrixAutoUpdate=false;}});
   }
-  const updateEarth=createEarthCut(T,scene);
+  const updateEarth=createEarthCut(T,scene,variant==='B'?portTextures:null);
   let previousWidth=0, previousHeight=0, previousRatio=0;
   let cachedAngle, bounds;
   function cannonBounds(theta){

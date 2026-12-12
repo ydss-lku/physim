@@ -26,8 +26,39 @@ function installTrialPicker(picker){
 const loadPlate=(file)=>{const img=new Image();img.src=portPath+file+'.webp';return img;};
 const plates=variant==='C'?[loadPlate('skyline'),loadPlate('terminal')]:[];
 let portMesh;
+const portTextures = new Map();
+// B's first draw previously preceded the TextureLoader callbacks. Those WebPs
+// then decoded synchronously in texSubImage2D on the first pointer event.
+async function preparePortTexture(name){
+  const url='preview/projectile-assets/'+name+'.webp';
+  const response=await fetch(url);
+  if(!response.ok)throw new Error('Missing port texture: '+name);
+  const blob=await response.blob();
+  let image;
+  if(typeof createImageBitmap==='function'){
+    // WebGL ignores flipY and premultiplyAlpha when given an ImageBitmap.
+    try{image=await createImageBitmap(blob,{imageOrientation:'flipY',premultiplyAlpha:'none'});}
+    catch{/* Fall back to the browser's image decoder. */}
+  }
+  if(!image){
+    const src=URL.createObjectURL(blob);
+    try{
+      image=new Image();
+      image.src=src;
+      await image.decode();
+    }finally{URL.revokeObjectURL(src);}
+  }
+  const map=new THREE.Texture(image);
+  map.flipY=image instanceof HTMLImageElement;
+  map.needsUpdate=true;
+  portTextures.set(name,map);
+}
 async function loadPort(){
-  const [res,texture]=await Promise.all([fetch(portPath+'terminal.bin'),new THREE.TextureLoader().loadAsync(portPath+'light.webp')]);
+  const [res]=await Promise.all([
+    fetch(portPath+'terminal.bin'),
+    ...['port129/light','port129/skyline','meadow','bank','harbour-light-day','harbour-light-dusk'].map(preparePortTexture)
+  ]);
+  const texture=portTextures.get('port129/light');
   if(!res.ok)throw new Error('Terminal geometry unavailable');
   const data=new Float32Array(await res.arrayBuffer());
   const buf=new THREE.InterleavedBuffer(data,5);
@@ -46,7 +77,7 @@ function createBakedHarbour(T,scene){
   const docks=new T.Group();
   scene.add(docks);
   const skies=['day','dusk'].map(m=>{
-    const t=new T.TextureLoader().load('preview/projectile-assets/harbour-light-'+m+'.webp');
+    const t=portTextures.get('harbour-light-'+m);
     t.mapping=T.EquirectangularReflectionMapping;
     if(T.SRGBColorSpace)t.colorSpace=T.SRGBColorSpace;else t.encoding=T.sRGBEncoding;
     return t;
@@ -55,7 +86,7 @@ function createBakedHarbour(T,scene){
   for(const [x,z,turn] of [[-60,-115,0],[120,-115,0],[300,-115,0],[60,160,Math.PI],[240,160,Math.PI],[-138,30,Math.PI/2],[376,26,-Math.PI/2]]){
     const pier=portMesh.clone();pier.position.set(x,-3,z);pier.rotation.y=turn;docks.add(pier);
   }
-  const cityTex=new T.TextureLoader().load(portPath+'skyline.webp');
+  const cityTex=portTextures.get('port129/skyline');
   if(T.SRGBColorSpace)cityTex.colorSpace=T.SRGBColorSpace;else cityTex.encoding=T.sRGBEncoding;
   const skyline=new T.Mesh(new T.PlaneGeometry(250,100),new T.MeshBasicMaterial({map:cityTex,alphaTest:.45,side:T.DoubleSide,toneMapped:false}));
   for(let i=0;i<8;i++){
@@ -402,8 +433,8 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   let unavailable=false;
   const loadedScripts=new Set();
   async function loadScene(){
-    for(const src of ['assets/seawater/three.min.js','preview/projectile-assets/earth-cut.js?v=hybrid125',
-      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=abc129']){
+    for(const src of ['assets/seawater/three.min.js','preview/projectile-assets/earth-cut.js?v=port130',
+      'preview/projectile-assets/harbour.js?v=abc129','preview/projectile-assets/exhibit.js?v=port130']){
       if(loadedScripts.has(src))continue;
       await new Promise((resolve,reject)=>{
         const script=document.createElement('script');

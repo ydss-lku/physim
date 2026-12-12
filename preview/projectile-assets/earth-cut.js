@@ -52,7 +52,7 @@ function createLaunchLift(T,preview=false){
   };
   return lift;
 }
-function createEarthCut(T,scene){
+function createEarthCut(T,scene,prepared){
   const root=new T.Group();
   scene.add(root);
   let seed=41829;
@@ -91,7 +91,7 @@ function createEarthCut(T,scene){
   const revealDuration=.45;
   const loader=new T.TextureLoader();
   function surface(name){
-    const map=loader.load('preview/projectile-assets/'+name+'.webp');
+    const map=prepared?.get(name) ?? loader.load('preview/projectile-assets/'+name+'.webp');
     map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=2;
     return {value:map};
   }
