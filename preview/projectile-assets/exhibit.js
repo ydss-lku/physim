@@ -125,11 +125,11 @@ function createProjectileExhibit(canvas) {
     belt.rotation.x=Math.PI/2;
   }
   const insert=part(ball,new T.TorusGeometry(1,.036,5,32),enamel);insert.rotation.x=Math.PI/2;
-  const key=new T.DirectionalLight(0xffd3a3,2.45);
+  const key=new T.DirectionalLight(0xffe0b8,2.85);
   key.position.set(-260,420,340); key.castShadow=true;
   Object.assign(key.shadow.camera,{left:-450,right:450,top:350,bottom:-350,near:1,far:1200});
   key.shadow.mapSize.setScalar(phoneView.matches?512:1024);key.shadow.normalBias=.4;scene.add(key);
-  scene.add(new T.HemisphereLight(0xc4deef,0x645444,.84));
+  scene.add(new T.HemisphereLight(0xc4deef,0x645444,1.12));
   const rim=new T.DirectionalLight(0xafcfe4,.94);rim.position.set(140,180,-250);scene.add(rim);
   const sunOffset=new T.Vector3(-38,34,-49);scene.add(key.target);
   const placeHarbour=createHarbour(T,scene);
@@ -396,9 +396,9 @@ function createProjectileExhibit(canvas) {
     const phase=ready?0:Math.min(1,flight.time/Math.max(.001,flight.T));
     const sweep=ease(phase/.62),settle=ease((phase-.56)/.44);
     const opening=view.launchFrame;
-    const yaw=(opening ? opening.yaw*(1-settle) : -.71+.36*sweep+.35*settle)+view.yaw;
+    const yaw=(opening ? opening.yaw*(1-settle) : -.48+.21*sweep+.27*settle)+view.yaw;
     const sidePitch=25*Math.PI/180;
-    const pitch=(opening ? opening.pitch+(sidePitch-opening.pitch)*settle : .245+.005*sweep+(sidePitch-.25)*settle)-view.pitch;
+    const pitch=(opening ? opening.pitch+(sidePitch-opening.pitch)*settle : .31+.015*sweep+(sidePitch-.325)*settle)-view.pitch;
     flightCamera.rotation.set(-pitch,yaw,0,'YXZ');
     flightCamera.aspect=w/h;
     const inverse=flightCamera.quaternion.clone().invert();
@@ -443,10 +443,10 @@ function createProjectileExhibit(canvas) {
     const spread=.71+.15*ease(phase/.35),tan=Math.tan(flightCamera.fov*Math.PI/360);
     // The reference frames a 1.58 m wheel at roughly 8.5% of viewport height.
     // Reserve room ahead of and above the carriage while the shot is still wide.
-    const minimumHeight=Math.max(18.6,28/flightCamera.aspect)*size;
+    const minimumHeight=Math.max(12.8,18/flightCamera.aspect)*size;
     const lead=1-ease(phase/.65);
-    aim.x+=minimumHeight*flightCamera.aspect*.21*lead;
-    aim.y+=minimumHeight*.17*lead;
+    aim.x+=minimumHeight*flightCamera.aspect*.14*lead;
+    aim.y+=minimumHeight*.12*lead;
     let distance=minimumHeight/(2*tan);
     for(const q of points)distance=Math.max(distance,q.z+Math.max(
       (Math.abs(q.x-aim.x)+.24*size)/(tan*spread*w/h),
