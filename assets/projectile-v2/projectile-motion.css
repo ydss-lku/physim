@@ -103,17 +103,10 @@ html[data-theme=tech] .shell{--horizontal:#69d6ff;--vertical:#ffa1b2;--resultant
 .transport #btnLaunch{width:auto;display:inline-flex;align-items:center;gap:6px;padding-inline:10px}
 .observation .viewport{position:relative;isolation:isolate;}
 .observation .viewport canvas{position:absolute;inset:0;background:transparent}
-#exhibitCanvas{pointer-events:none}
+#sceneGPU{pointer-events:none}
 .can-orbit{cursor:grab;touch-action:none}.can-orbit:active{cursor:grabbing}
 
-.viewport .camera-choice{position:absolute;z-index:5;top:8px;right:8px;display:flex;margin:0}.camera-choice button{min-height:44px}.camera-choice [aria-pressed=true]{color:var(--on);background:var(--selected)}
-
-#ballInset{position:absolute;top:8px;right:8px;width:clamp(136px,29%,230px);height:clamp(108px,39%,162px);border:1px solid var(--line);background:var(--field);border-radius:4px;pointer-events:none;overflow:hidden}
-#ballInset canvas{width:100%;height:100%}
-
-#ballInset{background:linear-gradient(#bbcdd2,#edead9)}html[data-theme=tech] #ballInset{background:linear-gradient(#192d38,#364850)}
-
-main .observation .viewport,#ballInset{background:#c9d7dc url("harbour-day.webp") center 45% / cover}
+main .observation .viewport{background:#c9d7dc url("harbour-day.webp") center 45% / cover}
 html[data-theme=tech] main .observation .viewport,html[data-theme=tech] #ballInset{background:#263849 url("harbour-dusk.webp") center 45% / cover}
 
 .range-scene .stage-heading{display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px}
@@ -135,8 +128,6 @@ main .observation .viewport{border:1px solid var(--line)}
 .rig-angle-value{position:absolute;z-index:3;pointer-events:none;padding:2px 5px;border-radius:3px;background:#172b31ed;color:#ffe0a1;font:600 13px/1.25 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .rig-angle-value[hidden]{display:none}
 
-#toggleInset{display:inline-grid;place-items:center;width:44px;height:44px;padding:0}
-
 .fine-settings summary{cursor:pointer}
 .fine-sliders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 24px;padding:8px}
 @media(max-width:760px){.fine-sliders{grid-template-columns:1fr}}
@@ -153,22 +144,11 @@ main .observation .viewport{border:1px solid var(--line)}
 
 .initial-readings output{font-weight:700;color:inherit}
 
-#rigInset{position:absolute;left:8px;bottom:8px;width:clamp(155px,29%,245px);z-index:4;overflow:hidden;border:1px solid #728f93;border-radius:4px;background:#172b31}
-#rigInset[hidden]{display:none}
-#rigInsetCanvas{position:static;display:block;width:100%;height:auto;aspect-ratio:2/1;touch-action:none}
-.rig-inset-footer{display:flex;align-items:center;justify-content:space-between;padding-left:49px;min-height:44px}
-#rigInsetValue{font:600 12px/1.25 system-ui;font-variant-numeric:tabular-nums}
-#rigInsetLaunch{min-height:30px;padding:3px 9px;border-radius:0;background:var(--selected);color:var(--on)}
-
 .launch-sound{position:relative;display:inline-grid;place-items:center;width:44px;height:44px;color:var(--ink);cursor:pointer}
 .launch-sound input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .launch-sound svg{width:23px;height:23px;pointer-events:none}
 .launch-sound input:checked + svg .sound-off,.launch-sound input:not(:checked) + svg .sound-waves{display:none}
 .launch-sound:focus-within{outline:2px solid currentColor;outline-offset:-2px}
-
-#toggleRigInset{position:absolute;bottom:8px;left:8px;z-index:5;display:grid;place-items:center;width:44px;height:44px;padding:0}
-#toggleRigInset[hidden]{display:none}
-#toggleRigInset[aria-pressed=true]{background:var(--selected);color:var(--on)}
 
 .flight-charts .flight-chart.speed-chart,html[data-theme=tech] .flight-chart.speed-chart{color:var(--resultant)}
 
@@ -181,7 +161,7 @@ main .observation .viewport{border:1px solid var(--line)}
 .flight-readouts{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;margin-bottom:8px}
 @media(max-width:640px) and (orientation:portrait){.flight-readouts{flex-direction:column;align-items:stretch}.flight-readouts :is(.initial-readings,#livePosTag){font-size:clamp(12px,3.5vw,15px)}}
 
-.viewport .flight-readouts{position:absolute;z-index:4;top:8px;left:8px;right:calc(clamp(136px,29%,230px) + 20px);pointer-events:none;flex-wrap:wrap;justify-content:space-between;margin:0}
+.viewport .flight-readouts{position:absolute;z-index:4;top:8px;left:8px;right:8px;pointer-events:none;flex-wrap:wrap;justify-content:space-between;margin:0}
 .viewport .flight-readouts>div{background:rgba(14,26,33,.88);color:#f4f7fa;border-radius:4px;padding:3px 7px;max-width:100%}
 .viewport .flight-readouts strong{color:#d6e2e7}
 .viewport .flight-readouts #livePosTag{color:#f4f7fa;flex-basis:auto}
@@ -190,28 +170,14 @@ main .observation .viewport{border:1px solid var(--line)}
   .viewport .flight-readouts>:is(.initial-readings,#livePosTag){flex-wrap:nowrap;gap:5px;padding:1px 4px;font:500 clamp(11px,3vw,13px)/16px system-ui,sans-serif;font-variant-numeric:tabular-nums}
   .viewport .flight-readouts strong{flex:none;min-width:0;white-space:nowrap}
 }
-@media(max-width:560px) and (orientation:portrait){
-  .viewport #ballInset,.viewport .camera-choice{top:44px}
-}
 
 .speed-chart .minimum[display="inline"]{animation:minimum-reveal .32s ease-out both}
 @keyframes minimum-reveal{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.speed-chart .minimum[display="inline"]{animation:none}}
 
-@media (max-width: 640px), (max-height: 520px) and (pointer: coarse){.viewport #ballInset{right:46px;width:clamp(94px,23%,126px);height:auto;aspect-ratio:1.55}.viewport #rigInset{width:clamp(118px,28%,156px)}.viewport .camera-choice button,.viewport #toggleRigInset{min-height:36px;min-width:36px;width:36px;height:36px}.viewport .camera-choice svg,.viewport #toggleRigInset svg{width:19px;height:19px}}
-
 /* Keep the viewport independent of document-sized gradient repaints. */
 html.economy-render body{background:var(--ground)}
 html.economy-render .shell{box-shadow:none}
-#ballInset.is-over-ball{opacity:.24}
-
-html:not([data-render="3d"]) :is(#exhibitCanvas,#toggleRigInset){display:none!important}
-.view-picker{margin-left:auto;display:flex;align-items:center;gap:3px}
-.view-picker button{min-width:44px;padding:4px 8px;font-size:14px}
-.view-picker [aria-pressed=true]{background:var(--selected);color:var(--on);border-color:var(--selected)}
-.view-picker button:disabled{cursor:default;opacity:.72}
-#viewStatus{font-size:12px;color:var(--muted);margin-right:4px}
-#viewStatus:empty{display:none}
 @media(max-width:480px){.range-scene .stage-heading{gap:3px}.stage-heading h2{font-size:16px}}
 main .observation .viewport{contain:layout paint;height:clamp(295px,42svh,490px)}
 .fine-settings{margin:0 0 8px}
@@ -227,15 +193,16 @@ main .observation .viewport{contain:layout paint;height:clamp(295px,42svh,490px)
 
 #trajCanvas{will-change:transform}
 
-html:not([data-render="3d"]) main .observation .viewport::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(#06132040,#03131bad)}
 @media(max-height:520px) and (orientation:landscape){
   main .observation .viewport{height:clamp(205px,60svh,280px)}
   .range-scene{padding:5px}
 }
-.view-picker .auto-target{box-shadow:inset 0 -3px var(--selected)}
 
-/* A single overlay on handsets. The studio cameras stay on larger displays. */
-.phone-flight .viewport :is(.camera-choice,#ballInset,#toggleRigInset,#rigInset){display:none!important}
-/* Avoid painting the sheet texture under two opaque layers at phone DPR. */
-.phone-flight .shell{background-image:none}
-.phone-flight .shell :is(.flight-phase,.flight-charts,.metrics){background-image:var(--sheet)}
+/* Live 3D uses one WebGL scene and one interactive annotation layer. */
+html.economy-render .shell{background-image:none}
+html.economy-render .shell :is(.flight-phase,.flight-charts,.metrics){background-image:var(--sheet)}
+#frameReport{margin-left:auto;font:600 12px/1.35 var(--type);font-variant-numeric:tabular-nums;color:var(--muted)}
+#sceneStatus:not([hidden]){position:absolute;inset:0;z-index:6;display:grid;place-items:center;text-align:center;padding:16px;background:#0b1a24da;color:#f4f7fa}
+#sceneError{max-width:35ch}
+#sceneStatus [hidden]{display:none}
+@media(max-width:550px){.range-scene .stage-heading{gap:4px}.range-scene .stage-heading h2{font-size:15px}}

@@ -283,7 +283,7 @@ function createDeck(T,scene,sunDirection){
   return u;
 }
 
-function createHarbourTrial(canvas){
+function createHarbourScene(canvas){
   const T=window.THREE;
   const renderer=new T.WebGLRenderer({canvas,alpha:false,antialias:false,powerPreference:'high-performance'});
   renderer.outputColorSpace=T.SRGBColorSpace;
