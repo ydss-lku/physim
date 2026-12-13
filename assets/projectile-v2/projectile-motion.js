@@ -125,7 +125,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
 
   const gpuCanvas=byId('sceneGPU');
   const sceneStatus=byId('sceneStatus');
-  const frameReport=byId('frameReport');
   const view={active:false,yaw:0,pitch:0,zoom:1};
   let renderExhibit=null;
   let contextLost=false;
@@ -134,7 +133,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     sceneStatus.hidden=status==='ready';
     byId('loadingMessage').hidden=status!=='loading';
     byId('sceneError').hidden=status!=='unavailable';
-    frameReport.hidden=status!=='ready';
     updatePlayButtons();
   }
   function startHarbour(){
@@ -600,11 +598,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     const rawDt = (ts - lastTimestamp) / 1000;
     // Do not queue extra WebGL passes on high-refresh screens.
     if(rawDt<.0155){animFrameId=requestAnimationFrame(animate);return;}
-    if(rawDt>0){
-      sample.count++;sample.elapsed+=rawDt;
-      sample.slowest=Math.max(sample.slowest,rawDt);
-      renderExhibit?.observeFrame?.(rawDt*1000);
-    }
+    renderExhibit?.observeFrame?.(rawDt*1000);
     lastTimestamp=ts;
 
     // Keep foreground playback on the simulation clock, even after a delayed frame.
@@ -623,14 +617,6 @@ window.addEventListener("lab-theme-change", refreshChartInk);
       if(soundSwitch.checked)audio.land();
       updatePlayButtons();
       updateUI();
-      if(sample.count){
-        const finished=sample;
-        requestAnimationFrame(after=>{
-          if(finished!==sample)return;
-          const worst=Math.max(sample.slowest,(after-ts)/1000);
-          frameReport.textContent='Live 3D · '+Math.round(sample.count/sample.elapsed)+' fps · '+labLanguage.pick('worst ','最慢 ')+(worst*1000).toFixed(1)+' ms';
-        });
-      }
       return;
     }
 
@@ -692,14 +678,10 @@ window.addEventListener("lab-theme-change", refreshChartInk);
     };
   }
 
-  let sample;
-
   function togglePauseResume() {
     const started=performance.now();
     const firing=needsLaunch() || (!state.playing && state.t >= flight().T);
     if (firing) {
-      sample={count:0,elapsed:0,slowest:0};
-      frameReport.textContent='Live 3D';
       resetView();
 
       stopAnimationLoop();

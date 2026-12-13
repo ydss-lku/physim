@@ -1,7 +1,7 @@
 <!doctype html><html lang="en" class="economy-render"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title data-en="Projectile Motion v2 · YD Physics" data-zh="斜拋運動 v2 · YD Physics">Projectile Motion v2 · YD Physics</title>
 <script src="assets/night-theme.js"></script><script src="assets/language-copy.js"></script><script src="assets/language.js"></script>
-<link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css"><link rel="stylesheet" href="assets/author-credit.css"><link rel="stylesheet" href="assets/projectile-v2/projectile-motion.css?v=harbour137"><meta property="og:type" content="website">
+<link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css"><link rel="stylesheet" href="assets/author-credit.css"><link rel="stylesheet" href="assets/projectile-v2/projectile-motion.css?v=harbour138"><meta property="og:type" content="website">
 <meta property="og:site_name" content="YD Physics">
 <meta property="og:title" content="Projectile Motion v2｜斜拋運動">
 <meta property="og:description" content="Adjust the launch angle, speed and height, then follow the ball in 3D and use the graphs to find when it moves slowest. 調整發射角度、初速及高度，觀察拋射體嘅立體軌跡，再從圖像找出速率最低嘅一刻。">
@@ -17,16 +17,16 @@
 <meta name="description" content="Adjust the launch angle, speed and height, then follow the ball in 3D and use the graphs to find when it moves slowest. 調整發射角度、初速及高度，觀察拋射體嘅立體軌跡，再從圖像找出速率最低嘅一刻。">
 <script defer src="assets/seawater/three.min.js"></script>
 <script defer src="assets/projectile-v2/harbour-scene.js?v=harbour137"></script>
-<script defer src="assets/projectile-v2/projectile-motion.js?v=harbour137"></script>
+<script defer src="assets/projectile-v2/projectile-motion.js?v=harbour138"></script>
 </head><body>
-<main><h1><span lang="en">Projectile Motion v2</span><span lang="zh-HK">斜拋運動 v2</span></h1><div class="shell"><div class="flight-phase"><strong id="flightPhase"></strong><span>aₓ = 0　·　aᵧ = −g　·　g = 9.8 m/s²</span></div><div class="observation"><section class="range-scene"><div class="stage-heading"><h2><span lang="en">Flight path</span><span lang="zh-HK">拋射路徑</span></h2><output id="frameReport" hidden>Live 3D</output></div><div class="viewport"><div class="flight-readouts"><div class="initial-readings" role="group" aria-label="Launch settings / 發射條件"><strong lang="en">Launch settings</strong><strong lang="zh-HK">發射設定</strong><span>θ = <output id="sceneTheta"></output></span><span>v₀ = <output id="sceneV0"></output></span><span>y₀ = <output id="sceneY0"></output></span></div><div id="livePosTag"><strong lang="en">Position</strong><strong lang="zh-HK">即時位置</strong><span>t = <output></output></span><span>x = <output></output></span><span>y = <output></output></span></div></div>
+<main><h1><span lang="en">Projectile Motion v2</span><span lang="zh-HK">斜拋運動 v2</span></h1><div class="shell"><div class="flight-phase"><strong id="flightPhase"></strong><span>aₓ = 0　·　aᵧ = −g　·　g = 9.8 m/s²</span></div><div class="observation"><section class="range-scene"><div class="stage-heading"><h2><span lang="en">Flight path</span><span lang="zh-HK">拋射路徑</span></h2></div><div class="viewport"><div class="flight-readouts"><div class="initial-readings" role="group" aria-label="Launch settings / 發射條件"><strong lang="en">Launch settings</strong><strong lang="zh-HK">發射設定</strong><span>θ = <output id="sceneTheta"></output></span><span>v₀ = <output id="sceneV0"></output></span><span>y₀ = <output id="sceneY0"></output></span></div><div id="livePosTag"><strong lang="en">Position</strong><strong lang="zh-HK">即時位置</strong><span>t = <output></output></span><span>x = <output></output></span><span>y = <output></output></span></div></div>
 <canvas id="sceneGPU" aria-hidden="true"></canvas>
 <canvas id="trajCanvas" aria-label="Trajectory / 拋射軌跡"></canvas>
 <div id="sceneStatus" role="status">
-  <div id="loadingMessage"><span lang="en">Loading Live 3D…</span><span lang="zh-HK">正在載入 Live 3D…</span></div>
+  <div id="loadingMessage"><span lang="en">Loading simulation…</span><span lang="zh-HK">正在載入模擬…</span></div>
   <div id="sceneError" hidden>
-    <p lang="en">Live 3D couldn’t start. Check your connection and make sure WebGL is enabled.</p>
-    <p lang="zh-HK">未能啟動 Live 3D。請檢查網絡連線，並確認瀏覽器已啟用 WebGL。</p>
+    <p lang="en">The simulation couldn’t start. Check your connection and make sure WebGL is enabled.</p>
+    <p lang="zh-HK">未能啟動模擬。請檢查網絡連線，並確認瀏覽器已啟用 WebGL。</p>
     <button type="button" id="retryScene"><span lang="en">Reload</span><span lang="zh-HK">重新載入</span></button>
   </div>
 </div></div></section></div><div class="transport"><div class="toolbar"><button id="btnLaunch" disabled title="Launch / 發射" aria-label="Launch / 發射" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><span class="action-label"></span></button><label class="launch-sound" title="Sound effects / 音效"><input type="checkbox" id="launchSound" aria-label="Sound effects / 音效" checked><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7m2.8-10a9 9 0 0 1 0 13"/><path class="sound-off" d="M3 3l18 18"/></g></svg></label><button id="btnSlow" title="Playback speed / 播放速度" aria-label="Playback speed / 播放速度" >1×</button>

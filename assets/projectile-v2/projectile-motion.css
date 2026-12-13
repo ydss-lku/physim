@@ -201,7 +201,6 @@ main .observation .viewport{contain:layout paint;height:clamp(295px,42svh,490px)
 /* Live 3D uses one WebGL scene and one interactive annotation layer. */
 html.economy-render .shell{background-image:none}
 html.economy-render .shell :is(.flight-phase,.flight-charts,.metrics){background-image:var(--sheet)}
-#frameReport{margin-left:auto;font:600 12px/1.35 var(--type);font-variant-numeric:tabular-nums;color:var(--muted)}
 #sceneStatus:not([hidden]){position:absolute;inset:0;z-index:6;display:grid;place-items:center;text-align:center;padding:16px;background:#0b1a24da;color:#f4f7fa}
 #sceneError{max-width:35ch}
 #sceneStatus [hidden]{display:none}
