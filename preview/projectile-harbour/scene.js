@@ -1,66 +1,130 @@
-// One full-screen pass. The harbour panorama supplies both the horizon and its reflection.
-function harbourBackdrop(T,scene){
+// All distances use the flight deck's world coordinates. The shader and the
+// bottom of each structural member meet at exactly the same tide level.
+const HARBOUR_TIDE=-6.8;
+
+// Bake the horizontal silhouettes once, not once per camera. Red records the
+// overhangs, green the submerged bases and blue the thin line of broken water.
+function makeWaterMask(T){
+  const canvas=document.createElement('canvas');
+  canvas.width=1024;canvas.height=512;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  const scale=3,left=-52,near=-114;
+  const transform=new T.Vector4(scale/canvas.width,scale/canvas.height,-left*scale/canvas.width,-near*scale/canvas.height);
+  ctx.setTransform(scale,0,0,scale,-left*scale,-near*scale);
+  ctx.fillStyle='#ff0000';
+  ctx.beginPath();ctx.moveTo(.24,-3.1);ctx.lineTo(270,-53.82);
+  ctx.lineTo(270,53.82);ctx.lineTo(.24,3.1);ctx.closePath();ctx.fill();
+  ctx.fillRect(-6.23,-3.11,6.46,6.22);
+  function span(x,z,x2,z2,width){
+    ctx.lineWidth=width;ctx.strokeStyle='#ff0000';
+    ctx.beginPath();ctx.moveTo(x,z);ctx.lineTo(x2,z2);ctx.stroke();
+  }
+  function base(x,z,w,d){
+    ctx.globalCompositeOperation='lighter';
+    ctx.fillStyle='#004400';ctx.fillRect(x-w/2-.68,z-d/2-.68,w+1.36,d+1.36);
+    ctx.fillStyle='#00bb00';ctx.fillRect(x-w/2,z-d/2,w,d);
+    ctx.strokeStyle='#0000ff';ctx.lineWidth=.44;ctx.strokeRect(x-w/2,z-d/2,w,d);
+    ctx.globalCompositeOperation='source-over';
+  }
+  const texture=new T.CanvasTexture(canvas);
+  texture.flipY=false;
+  texture.minFilter=T.LinearMipmapNearestFilter;
+  return {texture,transform,span,base};
+}
+
+// Project the distant waterfront and sea in one pass. No second camera,
+// reflection render target, depth readback or screen-space pan approximation.
+function harbourBackdrop(T,scene,water,sunDirection){
   const loader=new T.TextureLoader(),sky=loader.load('assets/projectile-v2/harbour-dusk.webp',()=>{
     if(renderExhibit?.live && !state.playing)drawTrajectory();
   });
   sky.wrapS=T.MirroredRepeatWrapping;
-  // A small repeating noise field keeps the reflection continuous between frames.
   const bytes=new Uint8Array(128*128);
   let seed=317;
   for(let i=0;i<bytes.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;bytes[i]=seed>>>24;}
   const noiseMap=new T.DataTexture(bytes,128,128,T.RedFormat);
-  noiseMap.minFilter=noiseMap.magFilter=T.LinearFilter;
+  noiseMap.minFilter=T.LinearMipmapNearestFilter;noiseMap.magFilter=T.LinearFilter;
+  noiseMap.generateMipmaps=true;
   noiseMap.wrapS=noiseMap.wrapT=T.RepeatWrapping;noiseMap.needsUpdate=true;
-  const u={waves:{value:noiseMap},photo:{value:sky},clock:{value:0},horizon:{value:.61},pan:{value:0},aspect:{value:1},day:{value:0}};
+  const u={waves:{value:noiseMap},photo:{value:sky},clock:{value:0},day:{value:0},
+    tide:{value:HARBOUR_TIDE},sunDir:{value:sunDirection},
+    quay:{value:water.texture},mapUV:{value:water.transform}};
   const backdrop=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-    uniforms:u,depthWrite:false,depthTest:false,
-    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`,
-    fragmentShader:`varying vec2 v;
-    uniform sampler2D photo,waves;
-    uniform float clock,horizon,pan,aspect,day;
-    float hash(vec2 p){
-      vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-      q+=dot(q,q.yzx+33.33);
-      return fract((q.x+q.y)*q.z);
-    }
+    uniforms:u,depthWrite:false,depthTest:true,
+    vertexShader:`varying vec3 sight;
     void main(){
-      vec2 p=vec2((v.x-.5)*aspect,v.y-horizon);
-      float x=.68+pan+p.x*.36;
-      float sun=.76-x;
-      vec3 glow=vec3(1.,.53,.21);
+      // The transpose of the view rotation takes an eye ray back into the
+      // scene. Projection includes pinch zoom, aspect and vertical FOV.
+      sight=vec3(position.x/projectionMatrix[0][0],position.y/projectionMatrix[1][1],-1.)*mat3(viewMatrix);
+      gl_Position=vec4(position.xy,1.,1.);
+    }`,
+    fragmentShader:`varying vec3 sight;
+    uniform sampler2D photo,waves,quay;
+    uniform float clock,day,tide;
+    uniform vec3 sunDir;
+    uniform vec4 mapUV;
+    void main(){
+      vec3 ray=normalize(sight);
+      float height=cameraPosition.y-tide;
+      float h=max(.0001,length(ray.xz));
+      vec2 ahead=ray.xz/h;
+      // Distant panorama on a cylinder. Its foot is on the sea, so a moving
+      // camera sees the near piers move much faster than the far shoreline.
+      vec2 eye=cameraPosition.xz-vec2(78.,0.);
+      float b=dot(eye,ahead);
+      float shore=sqrt(max(1.,810000.-dot(eye,eye)+b*b))-b;
+      vec2 wall=eye+ahead*shore;
+      float az=atan(wall.x,-wall.y+.00001);
+      float above=(height+shore*ray.y/h)/900.;
+      float u=.602+az*.318309886;
+      vec3 warm=vec3(1.,.55,.24);
+      vec3 haze=mix(vec3(.51,.49,.57),vec3(.66,.78,.82),day);
       vec3 col;
-      if(p.y>0.){
-        col=texture2D(photo,vec2(x,.09+p.y*1.18)).rgb;
-        float d=length(vec2(sun*2.8,p.y-.137));
-        col+=glow*.23*exp(-6.5*d)+vec3(1.,.83,.56)*.74*(1.-smoothstep(.018,.023,d));
-        col=mix(col,vec3(.61,.79,.86),day*.31);
+      if(above>0.){
+        col=texture2D(photo,vec2(u,.089+above*1.1)).rgb;
+        col=mix(haze,col,.42+.58*smoothstep(0.,.034,above));
+        float d=length(ray-sunDir);
+        col+=warm*.36*exp(-13.*d)+vec3(1.,.85,.6)*.83*(1.-smoothstep(.011,.013,d));
+        col=mix(col,vec3(.61,.79,.86),day*.32);
       }else{
-        float z=-p.y;
-        vec2 uv=vec2(x-0.5,.62)/(z+.22);
-        float t=clock*.021;
-        float swell=texture2D(waves,uv*vec2(.13,.31)+vec2(t,.7*t)).r-.5;
-        float choppy=texture2D(waves,uv*vec2(.35,.82)+vec2(-t,t*1.7)+swell*.014).r-.5;
-        float glint=texture2D(waves,uv*vec2(.87,1.71)+vec2(.85*t,-1.26*t)).r-.5;
-        float bands=swell+choppy*.62+glint*.29;
-        float crest=smoothstep(.09,.62,bands);
-        vec3 refl=texture2D(photo,vec2(x+bands*.028,.1+z*.75+bands*.22)).rgb;
-        col=mix(vec3(.035,.115,.17),refl,.41+.33*bands);
-        col+=vec3(.09,.21,.26)*crest+day*vec3(.12,.16,.18);
-        col+=glow*exp(-abs(sun+bands*.056)*18.)*(.17+1.18*crest*crest);
-        col=mix(col,vec3(.44,.51,.56),.3*exp(-z*14.));
+        float dist=height/max(-ray.y,.0001);
+        vec2 p=cameraPosition.xz+ray.xz*dist;
+        float t=clock*.012;
+        // Separate wave scales, all in metres. Mipmaps soften distant ripples.
+        vec2 uv=vec2(p.x+.28*p.y,p.y-.28*p.x);
+        float swell=texture2D(waves,uv*vec2(.005,.017)+vec2(t,.7*t)).r-.5;
+        float chop=texture2D(waves,p*vec2(.024,.081)+vec2(-t,t*1.8)).r-.5;
+        float waveshape=swell+.8*chop;
+        float crest=smoothstep(.12,.66,waveshape);
+        float grazing=1.-smoothstep(.05,.68,-ray.y);
+        vec3 reflected=texture2D(photo,vec2(u+waveshape*.024,.089+clamp(-above*.73,0.,.75)+waveshape*.24)).rgb;
+        col=mix(vec3(.055,.164,.205),reflected,.16+.43*grazing+.17*waveshape);
+        col+=vec3(.07,.132,.16)*(crest+.35*waveshape)+day*vec3(.115,.165,.18);
+        float across=dot(ahead,vec2(sunDir.z,-sunDir.x));
+        float spec=exp(-abs(across+.19*waveshape)*13.)*max(0.,dot(ray.xz,sunDir.xz));
+        col+=warm*spec*(.24+1.8*crest*crest)*(.12+.88*grazing);
+        // The overhang casts a soft contact shadow. Project the ray back
+        // up from its water hit for the broken reflection of the deck.
+        vec2 m=p*mapUV.xy+mapUV.zw;
+        vec3 foot=texture2D(quay,m+vec2(chop,swell)*.42*mapUV.xy).rgb;
+        vec2 mirror=p+ray.xz*min(70.,4.9*dist/height);
+        float reflection=texture2D(quay,(mirror+vec2(chop,waveshape)*1.4)*mapUV.xy+mapUV.zw).r;
+        col*=1.-.29*foot.r-.37*foot.g;
+        col=mix(col,vec3(.054,.116,.156),reflection*(.22+.48*grazing));
+        col+=vec3(.4,.63,.67)*foot.b*(.38+crest);
+        col=mix(col,haze,.62*smoothstep(120.,740.,dist));
       }
-      col*=1.-.26*dot(v-.5,v-.5);
       gl_FragColor=vec4(col,1.);
     }`
   }));
   backdrop.frustumCulled=false;
-  backdrop.renderOrder=-10;
+  backdrop.renderOrder=10;
   scene.add(backdrop);
   return u;
 }
 
 // Instance the supports, safety rail and harbour structures as a single mesh.
-function quayside(T,scene){
+function quayside(T,scene,water){
   const blocks=[],dummy=new T.Object3D(),up=new T.Vector3(0,1,0);
   function beam(a,b,width,depth,color){
     const from=new T.Vector3(...a),to=new T.Vector3(...b);
@@ -70,19 +134,70 @@ function quayside(T,scene){
     dummy.updateMatrix();
     blocks.push([dummy.matrix.clone(),new T.Color(color)]);
   }
-  const iron=0x263f50,rust=0xcd6633,brass=0xffbd50;
+  const iron=0x263f50,rust=0xc3673a,brass=0xfeb555,wet=0x142e38;
+  const berths=[[-23,-36],[22,-53],[69,-59],[122,-85]];
+  // A continuous service route behind the berths returns to the lower dock.
+  // It stays below the flight plane and uses the existing instanced material.
+  function causeway(x,z,endX,endZ){
+    const dx=endX-x,dz=endZ-z,d=Math.hypot(dx,dz),n=Math.ceil(d/9);
+    // Rotate about world up so switching direction never banks the roadway.
+    const angle=-Math.atan2(dz,dx);
+    function section(t,s,y,length,width,thickness,color){
+      dummy.rotation.set(0,angle,0);
+      dummy.position.set(x+dx*t-s*dz/d,y,z+dz*t+s*dx/d);
+      dummy.scale.set(length,thickness,width);
+      dummy.updateMatrix();
+      blocks.push([dummy.matrix.clone(),new T.Color(color)]);
+    }
+    section(.5,0,-3.83,d,4.4,.82,0x556877);
+    water.span(x,z,endX,endZ,4.4);
+    for(const s of [-2.05,2.05]){
+      section(.5,s,-3.36,d,.24,.19,0x354757);
+      section(.5,s,-3.255,d-.25,.115,.03,0xe39a43);
+    }
+    for(let k=0;k<n;k++){
+      const a=x+dx*k/n,b=z+dz*k/n;
+      beam([a,-4,b],[a,HARBOUR_TIDE,b],1.65,1.65,wet);
+      water.base(a,b,1.65,1.65);
+      section((k+.5)/n,0,-3.41,2.25,.13,.03,0xb0b59e);
+    }
+  }
+  causeway(-6.2,0,-25.2,0);
+  causeway(-23,2.2,-23,-36);
+  for(let i=1;i<berths.length;i++){
+    const [x,z]=berths[i-1],[ex,ez]=berths[i];
+    causeway(x+13,z,ex-13,ez);
+  }
   for(const side of [-1,1]){
     for(let x=1;x<270;x+=7){
       const z=side*(2.78+x*.188);
-      beam([x,-.7,z],[x,-90,z],.7,.7,iron);
-      beam([x,-.85,z],[x+7,-5,z+side*1.316],.25,.24,iron);
-      beam([x,-.56,z+side*.33],[x,-.3,z+side*.33],.7,.16,brass);
+      beam([x,-.7,z],[x,HARBOUR_TIDE,z],.74,.74,iron);
+      beam([x,-5.61,z],[x,HARBOUR_TIDE,z],1.22,1.22,wet);
+      water.base(x,z,1.22,1.22);
+      if(x+7<270)beam([x,-1.17,z],[x+7,-5.5,z+side*1.316],.25,.24,iron);
+      beam([x,-1.4,z+side*.33],[x,-1.19,z+side*.33],.75,.26,brass);
     }
   }
-  for(const [x,z] of [[-20,-30],[21,-45],[65,-54],[122,-85]]){
-    beam([x-16,-4.8,z],[x+16,-4.8,z],2.8,8,iron);
-    for(let i=-14;i<15;i+=4)beam([x+i,-6,z],[x+i,-85,z],1,4,iron);
+  for(const x of [-5.6,-.42])for(const z of [-2.48,2.48]){
+    beam([x,-4,z],[x,HARBOUR_TIDE,z],.8,.8,iron);
+    beam([x,-5.82,z],[x,HARBOUR_TIDE,z],1.15,1.15,wet);
+    water.base(x,z,1.15,1.15);
+  }
+  for(const [x,z] of berths){
+    beam([x-16,-4.8,z],[x+16,-4.8,z],2.8,9.6,iron);
+    beam([x-16,-6.32,z],[x+16,-6.32,z],.96,9.64,wet);
+    water.span(x-16,z,x+16,z,9.64);
+    water.base(x,z,32,9.64);
+    for(let i=-14;i<=14;i+=4){
+      beam([x+i,-3.28,z+4.94],[x+i,-6.58,z+4.94],.55,.47,wet);
+      beam([x+i,-3.62,z+5],[x+i,-3.41,z+5],.56,.44,brass);
+    }
+    // Fender rail, crane rails and work lights share the pier's warm trim.
+    beam([x-16,-5.78,z+4.82],[x+16,-5.78,z+4.82],.32,.1,0x183443);
     for(const s of [-1,1]){
+      beam([x-15.9,-3.37,z+s*1.51],[x+15.9,-3.37,z+s*1.51],.08,.16,0x172b39);
+      beam([x+12*s,-3.4,z+4.2],[x+12*s,-.6,z+4.2],.14,.14,iron);
+      beam([x+12*s,-.66,z+4.2],[x+12*s,-.44,z+4.2],.49,.39,0xffce76);
       beam([x+s*3,-3.4,z],[x+s*1.4,4.3,z],.45,.8,rust);
       beam([x-5,5+s*.44,z],[x+9,8+s*.44,z],.17,.52,rust);
     }
@@ -90,25 +205,31 @@ function quayside(T,scene){
     for(const side of [-1,1]){
       beam([x+side*2.6,-2,z],[x-side*1.65,3.3,z],.16,.16,iron);
       beam([x+side*1.9,2.1,z],[x+side*1.9,3.3,z],.12,.12,rust);
-      beam([x+side*16,-3.42,z+4],[x,-3.42,z+4],.11,.22,brass);
+      beam([x+side*16,-3.42,z+4.8],[x,-3.42,z+4.8],.11,.22,brass);
     }
-    for(let i=-14;i<=15;i+=3)beam([x+i,-3.29,z+4.1],[x+i,-5.8,z+4.1],.38,.5,iron);
     beam([x,4,z],[x,10,z],.53,.56,iron);
     beam([x-5,5,z],[x,10,z],.09,.09,iron);
     beam([x,10,z],[x+9,8,z],.09,.09,iron);
     beam([x+8,8,z],[x+8,1,z],.055,.055,iron);
+    beam([x+7.49,1.02,z],[x+8.51,1.02,z],.24,.47,brass);
     beam([x-.4,3.7,z],[x-.4,5,z],4,2,iron);
     beam([x+.5,5,z],[x+.5,6.2,z],1.8,1.95,brass);
-    for(let i=0;i<4;i++)for(let j=0;j<5;j++)beam([x-14+i*2.6+j*.48,-3.4,z+2.51],[x-14+i*2.6+j*.48,-1.39,z+2.51],.063,.07,iron);
-    for(let i=0;i<4;i++)beam([x-13+i*2.6,-3.45,z],[x-13+i*2.6,-1.3,z],2.42,5,[rust,iron,0x458185,0xa15741][i]);
+    const stacks=x<0?3:x>50?5:4;
+    for(let i=0;i<stacks;i++){
+      const cx=x-13+i*2.57;
+      const top=-1.3+(i===1 && stacks!==4?2.1:0);
+      const colors=[rust,0x445965,0x458185,0xa15741,0xb6875b];
+      beam([cx,-3.45,z],[cx,top,z],2.42,5,colors[(i+stacks+1)%5]);
+      for(let j=-2;j<=2;j++)beam([cx+j*.48,-3.4,z+2.51],[cx+j*.48,top,z+2.51],.063,.07,iron);
+    }
   }
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),blocks.length);
   blocks.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
   scene.add(mesh);
 }
 
-function createDeck(T,scene){
-  const u={time:{value:0},vx:{value:0},origin:{value:new T.Vector2()},glint:{value:0},day:{value:0}};
+function createDeck(T,scene,sunDirection){
+  const u={time:{value:0},vx:{value:0},origin:{value:new T.Vector2()},sunDir:{value:sunDirection},day:{value:0}};
   const geo=new T.BufferGeometry();
   const pts=[];
   for(const [x,w] of [[-6,3.1],[.24,3.1],[270,53.82]]){
@@ -117,13 +238,14 @@ function createDeck(T,scene){
   }
 
   geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));
-  const idx=[4,5,8,8,5,9,4,8,6,6,8,10,5,7,9,9,7,11,4,6,5,5,6,7];
+  const idx=[4,5,8,8,5,9,4,8,6,6,8,10,5,7,9,9,7,11,4,6,5,5,6,7,8,9,10,10,9,11];
   geo.setIndex(idx);
   const deck=new T.Mesh(geo,new T.ShaderMaterial({
     side:T.DoubleSide,uniforms:u,
     vertexShader:`varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 p;
-    uniform float time,vx,glint,day;
+    uniform float time,vx,day;
+    uniform vec3 sunDir;
     uniform vec2 origin;
     float hash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yxz+33.33);return fract((q.x+q.y)*q.z);}
     void main(){
@@ -138,7 +260,9 @@ function createDeck(T,scene){
       float ra=max(.014,fwidth(r));
       vec3 col=mix(vec3(.126,.227,.276),vec3(.252,.35,.404),tile*.62+grain*.08);
       col+=day*.09+vec3(.083,.14,.18)*smoothstep(-1.,4.,-q.y);
-      col+=vec3(.31,.19,.105)*exp(-abs(q.x-glint-q.y*.93)*.37)*(.45+.47*grain);
+      vec3 shine=reflect(normalize(p-cameraPosition),vec3(0.,1.,0.));
+      float glint=pow(max(0.,dot(shine,sunDir)),24.);
+      col+=vec3(.37,.215,.1)*glint*(.32+.48*grain);
       col*=1.-.38*seam;
       if(p.y<-.221)col=vec3(.12,.19,.235)*(.83+.17*tile);
       else{
@@ -165,14 +289,16 @@ function createHarbourTrial(canvas){
   renderer.outputColorSpace=T.SRGBColorSpace;
   const mobile=matchMedia('(pointer: coarse)').matches;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(37,1,.1,1400);
-  scene.fog=new T.FogExp2(0x7d8497,.008);
-  const sky=harbourBackdrop(T,scene),deck=createDeck(T,scene);
-  quayside(T,scene);
-  const sun=new T.DirectionalLight(0xffdeb0,2.4);
-  sun.position.set(5,10,-3);scene.add(sun);
+  scene.fog=new T.FogExp2(0x766d81,.006);
+  const water=makeWaterMask(T);
+  const sunDirection=new T.Vector3(.538,.083,-.839).normalize();
+  const sky=harbourBackdrop(T,scene,water,sunDirection),deck=createDeck(T,scene,sunDirection);
+  quayside(T,scene,water);
+  const sun=new T.DirectionalLight(0xffd4a0,2.8);
+  sun.position.copy(sunDirection);scene.add(sun);
   const rim=new T.DirectionalLight(0x9fcfff,1.7);
   rim.position.set(-4,1,3);
-  scene.add(rim,new T.HemisphereLight(0xfff2dd,0x8499bc,1.42));
+  scene.add(rim,new T.HemisphereLight(0xfff2dd,0x8499bc,1.68));
   const rig=new T.Group(),barrel=new T.Group();
   rig.add(barrel);scene.add(rig);
   const metal=color=>new T.MeshPhongMaterial({color});
@@ -245,7 +371,6 @@ function createHarbourTrial(canvas){
   scene.add(dock,lift);
   part(dock,new T.BoxGeometry(6.46,1.1,6.22),armour,-3,-3.72,0);
   for(const z of [-2.97,2.97])part(dock,new T.BoxGeometry(6.4,.09,.13),enamel,-3,-3.13,z);
-  for(const x of [-5.6,-.42])for(const z of [-2.48,2.48])part(dock,new T.BoxGeometry(.45,8,.45),graphite,x,-7.8,z);
   for(let i=0;i<15;i++){
     const x=-5.8+i*.405;
     part(dock,new T.BoxGeometry(.386,.045,5.7),i%3?armour:graphite,x,-3.15,0);
@@ -323,11 +448,8 @@ function createHarbourTrial(canvas){
     const day=document.documentElement.dataset.theme==='tech'?0:1;
     sky.day.value=deck.day.value=day;
     sky.clock.value=t;
-    sky.pan.value=yaw*.17;
-    sky.aspect.value=camera.aspect;
-    sky.horizon.value=Math.min(1.25,.50+Math.tan(pitch)*.69);
     deck.time.value=t+(t>=f.T ? .25 : 0);
-    deck.vx.value=f.vx;deck.origin.value.set(bx,0);deck.glint.value=target.x+.18*d;
+    deck.vx.value=f.vx;deck.origin.value.set(bx,0);
     renderer.render(scene,camera);
     function project(x,y,z=0){
       vector.set(x,y,z).project(camera);

@@ -138,7 +138,7 @@ window.addEventListener("lab-theme-change", refreshChartInk);
   let loadingScene=false,unavailable=false;
   const loadedScripts=new Set(),scenes={};
   async function loadScene(mode){
-    const sources=mode==='live'?['assets/seawater/three.min.js','preview/projectile-harbour/scene.js?v=sea135']
+    const sources=mode==='live'?['assets/seawater/three.min.js','preview/projectile-harbour/scene.js?v=tide136']
       : ['assets/projectile-v2/phone-scene.js?v=direct134'];
     const loads=await Promise.allSettled(sources.map(async src=>{
       if(loadedScripts.has(src))return;
