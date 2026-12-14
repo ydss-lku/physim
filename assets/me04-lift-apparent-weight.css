@@ -1,0 +1,293 @@
+/* Page-specific layout. Navigation, theme, language and icon controls are shared. */
+main {
+  width: min(1184px, 100%);
+  padding: 10px clamp(10px, 2.7vw, 32px) 20px;
+}
+header.page-head { margin-bottom: 12px; }
+header.page-head a { min-height: 30px; font-size: .85rem; }
+h1 { margin: 0; }
+.instrument.workbench {
+  display: block;
+  padding: 14px;
+  --well: #dae4e4;
+  --v: var(--vec-vel);
+  --a: #a52857;
+  --number: clamp(21px, 2.68vw, 34px);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme="tech"] .instrument.workbench {
+  --aug-tl: 25px;
+  --aug-br: 28px;
+  --well: #0c181e;
+  --v: var(--instrument-speed);
+  --a: var(--instrument-acceleration);
+  --vec-normal: #93ceff;
+  --vec-weight: #ff9e88;
+  font-family: Oxanium, "Microsoft JhengHei", sans-serif;
+}
+html[data-theme="tech"] ::selection { color: #121610; background: #fcee0a; }
+#views {
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  height: clamp(344px, min(43vw, 54svh), 486px);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+}
+html[data-theme="tech"] #views {
+  background: radial-gradient(ellipse at 30% 48%, #1b353c80, transparent 65%), var(--surface);
+  border-color: transparent;
+}
+.shaft { min-height: 0; overflow: hidden; }
+#apparatus { width: 100%; height: 100%; display: block; }
+#levels { font-size: 17px; font-weight: 600; }
+.motion {
+  display: grid;
+  grid-template: "state state" auto "kinematics forces" 1fr / 48% 52%;
+  align-items: center;
+  padding: clamp(14px, 3vw, 38px) clamp(18px, 4vw, 56px) 3% 1%;
+  min-width: 0;
+}
+.state {
+  grid-area: state;
+  font-weight: 700;
+  font-size: clamp(19px, 2.25vw, 29px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.18;
+  gap: 6px;
+}
+#relation {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: .19em .55em;
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  font: italic bold 1.05em/1.15 Georgia, serif;
+}
+html[data-theme="tech"] #relation { color: #e0fafb; border-color: #699297; background: #183037; }
+html[data-theme="tech"] #relation[data-unequal] { background: #67232e88; border-color: #ff7584; color: #ffe8ec; }
+.kinematics, .forces { display: grid; position: relative; height: 100%; align-items: center; grid-template-rows: 1fr 1fr; }
+.kinematics { grid-area: kinematics; }
+.forces { grid-area: forces; padding-left: 21%; }
+#forceDiagram { position: absolute; height: 100%; width: 16%; left: 0; top: 0; fill: currentColor; }
+.reading {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  font-size: var(--number);
+  font-weight: 700;
+  line-height: 1.2;
+  gap: .35em;
+}
+.reading i { font-family: Georgia, "Times New Roman", serif; font-size: 1.1em; }
+.reading small { font-size: .59em; font-weight: 550; }
+.reading svg {
+  flex: none;
+  width: .72em;
+  height: 1.9em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.reading[data-sign="-1"] svg { transform: rotate(180deg); }
+.reading[data-sign="0"] svg { visibility: hidden; }
+.reading.speed, #velChart { color: var(--v, var(--vec-vel)); }
+.reading.accel { color: var(--a); }
+.normal, #normalChart { color: var(--vec-normal); }
+.weight { color: var(--vec-weight); }
+.forces .reading { flex-direction: column; align-items: start; gap: .14em; }
+.caption { color: var(--muted); font-size: .54em; font-weight: 500; }
+
+/* Physical commands occupy the first row. Pause freezes the clock independently. */
+.console {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px clamp(12px, 4vw, 54px);
+  padding: 18px 8px 0;
+}
+.drive, .tools, .settings { display: grid; gap: 8px; align-items: center; }
+.drive { grid-template-columns: 1fr 1fr 1.24fr 1.3fr; }
+.tools { grid-template-columns: 1fr auto auto; }
+.console button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  min-height: 48px;
+  padding: 5px 8px;
+  line-height: 1.15;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  color: var(--ink);
+  cursor: pointer;
+  font-weight: 650;
+  font-size: clamp(14px, 1.65vw, 18px);
+  touch-action: manipulation;
+}
+.console button:disabled { cursor: default; }
+.console button svg { width: 1.25em; fill: none; stroke: currentColor; stroke-width: 3; stroke-linejoin: round; }
+#freeFall { margin-right: 8px; min-width: 6.4em; }
+.console button:is([aria-pressed="true"], #play:not(:disabled)) {
+  color: var(--on-action);
+  background: var(--action);
+  border-color: var(--action);
+}
+html[data-theme="tech"] .console button:not([aria-pressed="true"]):not(#play:enabled) {
+  background: linear-gradient(120deg, #21343ace, #0a171dba);
+  border-color: #597a84;
+}
+html[data-theme="tech"] .drive :is(#up,#down):not([aria-pressed="true"]) {
+  color: #b3f9fd;
+  border-color: #86d3da;
+}
+html[data-theme="tech"] .console button:is([aria-pressed="true"], #play:enabled) {
+  box-shadow: inset 0 -4px #aba90055, 0 0 9px #fff00033;
+}
+html[data-theme="tech"] .console button:focus-visible { outline: 3px solid #fbf5a0; outline-offset: 2px; }
+@media (hover:hover) {
+  .console button:enabled:hover { border-color: var(--accent); box-shadow: inset 0 0 16px #42eff22b; }
+}
+.console button:enabled:active { transform: translateY(1px); }
+.settings {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 7%;
+}
+.parameter {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.parameter label, .parameter output { flex: none; }
+.parameter output { text-align: end; color: var(--accent); }
+.parameter input[type="range"] { min-width: 0; height: 44px; }
+html[data-theme="tech"] .parameter input[type="range"] { accent-color: #7cece9; }
+#massOut { min-width: 3.5em; }
+#strengthOut { min-width: 4.6em; }
+.extras {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: clamp(6px, 2.4vw, 30px);
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.extras details[open] { flex-basis: 100%; }
+.extras summary {
+  color: var(--muted);
+  min-height: 44px;
+  padding: 11px 4px;
+  cursor: pointer;
+  font-size: .94rem;
+  font-weight: 600;
+}
+.extras summary:hover, .extras [open] summary { color: var(--accent); }
+.extras summary::marker { font-size: .72em; }
+.extras details > div { background: var(--surface); padding: 14px; }
+.plots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.plots svg { width: 100%; font-size: 13px; }
+.history output { min-width: 6em; }
+.quiz-opt { min-height: 44px; }
+#workingBody { line-height: 1.8; font-variant-numeric: tabular-nums; }
+#workingBody span { color: var(--muted); }
+footer[data-author-credit] { font-size: .8rem; color: var(--muted); margin-top: 8px; }
+@media (max-width: 950px) {
+  .console { padding: 14px 0 0; gap: 6px 16px; }
+  .drive, .tools { gap: 5px; }
+  .drive { grid-template-columns: 1fr 1fr 1.3fr 1.45fr; }
+  #freeFall { min-width: auto; margin-right: 0; }
+  .motion { padding-right: 2.5vw; }
+  .parameter { gap: 7px; font-size: .94rem; }
+  .console button { min-height: 44px; padding: 5px; }
+}
+@media (max-width: 700px) {
+  .instrument.workbench { padding: 9px; --number: clamp(16px, 4.8vw, 26px); }
+  html[data-theme="tech"] .instrument.workbench { --aug-tl: 16px; --aug-br: 17px; }
+  main { padding: 6px 9px 16px; }
+  h1 { font-size: clamp(19px, 5.65vw, 28px); }
+  header.page-head { margin-bottom: 8px; }
+  #views {
+    grid-template-columns: 56% 44%;
+    grid-template-rows: 15% 68% 17%;
+    height: clamp(300px, min(99vw, 47svh), 470px);
+    padding: 0 2%;
+  }
+  .motion { display: contents; }
+  .shaft { grid-column: 1; grid-row: 2; height: 100%; }
+  .state { grid-column: 1 / -1; grid-row: 1; padding: 0 2%; font-size: clamp(16px, 4.65vw, 24px); }
+  .forces { grid-column: 2; grid-row: 2; height: 95%; }
+  .kinematics { grid-column: 1 / -1; grid-row: 3; grid-template: 1fr / 1fr 1fr; justify-items: center; }
+  .kinematics .reading { font-size: calc(var(--number) * 1.13); }
+  .reading svg { height: 1.52em; }
+  .caption { font-size: max(12px, .62em); }
+  #levels { font-size: 22px; }
+  .console { grid-template-columns: 1fr; gap: 8px; }
+  .drive { grid-template-columns: .88fr 1fr 1.1fr 1.1fr; }
+  .tools { gap: 8px; }
+  #freeFall { justify-self: start; padding: 0 14px; }
+  .settings { grid-template-columns: 1fr; gap: 0; }
+  .parameter label { width: 7em; }
+  .parameter output { width: 4.8em; }
+  .plots { grid-template-columns: 1fr; }
+  .console button { gap: 3px; }
+  .extras summary { font-size: .84rem; }
+  .extras details > div { padding: 10px; }
+}
+@media (max-width: 365px) {
+  .drive button { font-size: 13px; }
+  .drive button svg { width: 1em; }
+  .extras summary { font-size: .75rem; }
+  .extras { gap: 4px; }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 550px) {
+  main { padding: 3px 8px 12px; }
+  header.page-head { display: flex; align-items: center; gap: 16px; margin: 0; }
+  header.page-head a { font-size: .76rem; }
+  h1 { font-size: 1.15rem; }
+  .instrument.workbench {
+    display: grid;
+    grid-template-columns: 1fr clamp(190px, 28vw, 265px);
+    padding: 9px;
+    gap: 12px;
+    align-items: center;
+    --number: clamp(15px, 2.1vw, 23px);
+  }
+  html[data-theme="tech"] .instrument.workbench { --aug-tl: 15px; --aug-br: 16px; }
+  #views { height: max(244px, calc(100svh - 135px)); padding: 0; grid-template-columns: 40% 60%; grid-template-rows: 1fr; }
+  .motion { display: grid; height: 100%; padding: 8px 10px 0 0; }
+  .state { grid-area: state; font-size: clamp(14px, 2.15vw, 21px); padding: 0; }
+  .shaft { grid-area: auto; }
+  .kinematics { grid-area: kinematics; grid-template: 1fr 1fr / 1fr; justify-items: start; }
+  .kinematics .reading { font-size: var(--number); }
+  .forces { grid-area: forces; }
+  .caption { font-size: .61em; }
+  .console { padding: 0; grid-template-columns: 1fr; gap: 6px; }
+  .drive { grid-template-columns: 1fr 1fr; gap: 6px; }
+  .console button { font-size: 13px; padding: 3px; }
+  #freeFall { padding: 0 6px; justify-self: stretch; }
+  .settings { grid-template-columns: 1fr; gap: 0; }
+  .settings .parameter { font-size: 12px; gap: 4px; }
+  .parameter label { width: auto; }
+  .parameter output { width: auto; }
+}
+@media (max-height: 540px) and (orientation: landscape) and (max-width: 735px) {
+  header.page-head a, .caption { display: none; }
+  .settings .parameter label { width: 2.6em; }
+  .settings .parameter label span { display: none; }
+  .motion { grid-template-columns: 46% 54%; }
+  .reading { gap: .12em; }
+  .reading svg { width: .6em; }
+}
+@media (max-height: 366px) and (orientation: landscape) and (min-width: 550px) {
+  #views { height: 226px; }
+  .console, .drive { gap: 3px; }
+  .instrument.workbench { padding-block: 5px; }
+  .state { font-size: 13px; }
+}

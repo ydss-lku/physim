@@ -148,7 +148,7 @@ test('Connected Bodies model: flip-push contact invariance, string tension & pul
   closeTo(eqAtwood.tension, 3 * Connected.G);
 });
 
-test('Lift model: identical R for accel up & decel down, R=0 in free fall & continuous round trip', () => {
+test('Lift: identical R for accel up & decel down, R=0 in free fall', () => {
   const mass = 60;
   const accelUp = Lift.evaluateInstant({ mass, acc: 2.0, velocity: 3.0 });
   const decelDown = Lift.evaluateInstant({ mass, acc: 2.0, velocity: -3.0 });
@@ -164,13 +164,62 @@ test('Lift model: identical R for accel up & decel down, R=0 in free fall & cont
   closeTo(freeFall.normal, 0);
   assert.equal(freeFall.status, 'weightless');
 
-  // Continuous journey check: starts at y=0, peaks at 36m at t=11s, returns to y=0 at t=22s
-  const start = Lift.sampleJourney(0, mass);
-  const top = Lift.sampleJourney(11, mass);
-  const end = Lift.sampleJourney(22, mass);
-  closeTo(start.y, 0);
-  closeTo(top.y, 36);
-  closeTo(top.velocity, 0);
-  closeTo(end.y, 0);
-  closeTo(end.velocity, 0);
+  closeTo(freeFall.weight, 588.6);
+});
+
+test('Lift: start, coast at any speed and brake to rest in either direction', () => {
+  const rest = Lift.advance(Lift.initial(), 25);
+  closeTo(rest.y, 0);
+  closeTo(rest.velocity, 0);
+  for (const sign of [1, -1]) {
+    const start = Lift.command(rest, sign > 0 ? 'up' : 'down');
+    const moving = Lift.advance(start, 1.5);
+    closeTo(moving.velocity, sign * 3);
+    closeTo(moving.y, sign * 2.25);
+    closeTo(Lift.evaluateInstant(moving).normal, 588.6 + sign * 120);
+    const cruise = Lift.advance(Lift.command(moving, 'hold'), 4);
+    closeTo(cruise.y, sign * 14.25);
+    closeTo(Lift.evaluateInstant(cruise).normal, 588.6);
+    const braking = Lift.command(cruise, 'brake');
+    closeTo(Lift.evaluateInstant(braking).normal, 588.6 - sign * 120);
+    closeTo(Lift.advance(braking, 1).velocity, sign);
+    for (const dt of [1.5, 1.501, 45]) {
+      const stopped = Lift.advance(braking, dt);
+      closeTo(stopped.y, sign * 16.5);
+      closeTo(stopped.velocity, 0);
+      closeTo(stopped.acc, 0);
+      closeTo(Lift.evaluateInstant(stopped).normal, 588.6);
+    }
+  }
+});
+
+test('Lift: reversing passes through v=0 with nonzero acceleration, then cruises', () => {
+  const up = Lift.advance(Lift.command(Lift.initial(), 'up'), 4);
+  closeTo(up.velocity, 6);
+  closeTo(up.y, 15);
+  closeTo(up.acc, 0);
+  const reverse = Lift.command(up, 'down', 3);
+  const turn = Lift.advance(reverse, 2);
+  closeTo(turn.y, 21);
+  closeTo(turn.velocity, 0);
+  closeTo(turn.acc, -3);
+  closeTo(Lift.evaluateInstant(turn).normal, 408.6);
+  for (const fps of [1, 24, 60, 120]) {
+    let state = reverse;
+    for (let i = 0; i < fps * 5; i++) state = Lift.advance(state, 1 / fps);
+    closeTo(state.velocity, -6);
+    closeTo(state.y, 9);
+    closeTo(state.acc, 0);
+  }
+});
+
+test('Lift: free fall preserves the initial velocity, W is unchanged and R vanishes', () => {
+  const up = Lift.advance(Lift.command(Lift.initial(100, 5), 'up'), 1);
+  const release = Lift.command(up, 'freeFall');
+  closeTo(release.velocity, 5);
+  const fall = Lift.advance(release, 2);
+  closeTo(fall.velocity, -14.62);
+  closeTo(fall.y, -7.12);
+  closeTo(Lift.evaluateInstant(fall).weight, 981);
+  closeTo(Lift.evaluateInstant(fall).normal, 0);
 });

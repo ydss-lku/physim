@@ -20,13 +20,15 @@
   <link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css">
   <link rel="stylesheet" href="assets/author-credit.css">
   <link rel="stylesheet" href="assets/me04-common.css">
+  <link rel="stylesheet" href="assets/night-instrument.css">
+  <link rel="stylesheet" href="assets/me04-lift-apparent-weight.css?v=manual1214">
   <script src="assets/night-theme.js"></script>
   <script src="assets/language-copy.js"></script>
   <script src="assets/language.js"></script>
   <script defer src="assets/control-icons.js"></script>
   <script defer src="assets/me04-shared.js"></script>
-  <script defer src="assets/me04-lift-apparent-weight-model.js"></script>
-  <script defer src="assets/me04-lift-apparent-weight.js"></script>
+  <script defer src="assets/me04-lift-apparent-weight-model.js?v=manual1214"></script>
+  <script defer src="assets/me04-lift-apparent-weight.js?v=manual1214"></script>
 </head>
 <body>
 <main>
@@ -35,109 +37,195 @@
     <h1>Apparent Weight in a Lift <small lang="zh-HK">升降機內的視重</small></h1>
   </header>
 
-  <section class="instrument">
-    <aside class="controls-rail">
-      <div class="control-group">
-        <div class="mode-tabs" role="group" aria-label="Simulation mode">
-          <button type="button" id="modeJourney" aria-pressed="true">Full Journey <small lang="zh-HK">完整行程</small></button>
-          <button type="button" id="modeSandbox" aria-pressed="false">v vs a Sandbox <small lang="zh-HK">獨立比較 v 與 a</small></button>
-        </div>
+  <section class="instrument workbench" data-lab-localized>
+    <div id="views">
+      <div class="shaft">
+        <svg id="apparatus" viewBox="0 0 392 452" role="img" aria-label="Lift">
+          <defs>
+            <linearGradient id="steel">
+              <stop stop-color="#566c78"/><stop offset=".09" stop-color="#c6d7dc"/>
+              <stop offset=".22" stop-color="#8098a5"/><stop offset=".68" stop-color="#496170"/>
+              <stop offset=".94" stop-color="#92aab4"/><stop offset="1" stop-color="#41545d"/>
+            </linearGradient>
+            <linearGradient id="rear" x2=".17" y2="1">
+              <stop stop-color="#dce6e8"/><stop offset=".46" stop-color="#98b2c1"/>
+              <stop offset="1" stop-color="#647d8b"/>
+            </linearGradient>
+            <linearGradient id="side" x2=".26" y2="1">
+              <stop stop-color="#8ca6b4"/><stop offset="1" stop-color="#3a515f"/>
+            </linearGradient>
+            <linearGradient id="rim" x2=".9" y2=".4">
+              <stop stop-color="#7e95a0"/><stop offset=".28" stop-color="#e0ebed"/>
+              <stop offset=".65" stop-color="#7b97a5"/><stop offset="1" stop-color="#435a68"/>
+            </linearGradient>
+            <linearGradient id="shirt" x2=".85" y2=".25">
+              <stop stop-color="#ffd181"/><stop offset=".67" stop-color="#eba450"/><stop offset="1" stop-color="#c6793e"/>
+            </linearGradient>
+            <linearGradient id="ends" x2="0" y2="1">
+              <stop stop-color="black"/><stop offset=".06" stop-color="white"/>
+              <stop offset=".94" stop-color="white"/><stop offset="1" stop-color="black"/>
+            </linearGradient>
+            <mask id="fade" maskUnits="userSpaceOnUse" x="0" y="0" width="392" height="452">
+              <rect width="392" height="452" fill="url(#ends)"/>
+            </mask>
+            <g id="rail">
+              <rect y="-275" width="12" height="1002" fill="url(#steel)"/>
+              <path d="M5 -275V727" stroke="#2d424e" stroke-width="3"/>
+            </g>
+            <g id="bracket" fill="#354956" stroke="#97acb3" stroke-width="1">
+              <rect width="23" height="25" rx="2"/>
+              <path d="M3 6h17m-17 13h17" stroke-width="2"/>
+            </g>
+          </defs>
+
+          <!-- Vertical scale relative to the starting level. The camera follows the car. -->
+          <path d="M78 -275H356V727H78Z" fill="var(--well)"/>
+          <g mask="url(#fade)"><g id="levels" fill="var(--muted)" text-anchor="end"></g></g>
+          <use href="#rail" x="73"/><use href="#rail" x="349"/>
+          <g id="car">
+            <g id="ropes">
+              <path d="M198 -300V66m12 -366V66m12 -366V66m12 -366V66" stroke="#384e59" stroke-width="6"/>
+              <path d="M197 -300V66m12 -366V66m12 -366V66m12 -366V66" stroke="#a1b6bf" stroke-width="2"/>
+              <path d="M183 68l8 -12h50l8 12Z" fill="url(#steel)" stroke="#33444f" stroke-width="2"/>
+            </g>
+            <path d="M119 79V67H315V79M117 375V384H317V375" fill="#3e525d" stroke="#8da4ad" stroke-width="2"/>
+            <use href="#bracket" x="71" y="95"/><use href="#bracket" x="71" y="329"/>
+            <use href="#bracket" x="339" y="95"/><use href="#bracket" x="339" y="329"/>
+            <rect x="92" y="76" width="249" height="299" rx="5" fill="url(#rim)" stroke="#334956" stroke-width="2"/>
+            <rect x="102" y="86" width="229" height="276" rx="2" fill="#263a45"/>
+            <!-- Recessed cab and continuous handrail -->
+            <path d="M107 91H326L300 115H133Z" fill="#a2b4bd"/>
+            <path d="M134 98H299L290 105H143Z" fill="#fafff6"/>
+            <path d="M107 91L133 115V316L107 350ZM326 91L300 115V316L326 350Z" fill="url(#side)"/>
+            <path d="M133 115H300V316H133Z" fill="url(#rear)"/>
+            <path d="M166 115V316M267 115V316" stroke="#587486" stroke-opacity=".5" stroke-width="2"/>
+            <path d="M168 115V316M269 115V316" stroke="#ebf6f7" stroke-opacity=".45"/>
+            <path d="M107 350L133 316H300L326 350Z" fill="#566e78"/>
+            <path d="M110 247L133 237H300L323 247" fill="none" stroke="#233947" stroke-width="7"/>
+            <path d="M110 245L133 235H300L323 245" fill="none" stroke="#c1d3d9" stroke-width="3"/>
+            <path d="M279 164h14v51h-14z" fill="#364e5d" stroke="#c2d4dd"/>
+            <path d="M283 177h6m-6 8h6m-6 8h6m-6 8h6" stroke="#bdced4" stroke-width="3" stroke-linecap="round"/>
+            <!-- Load platform, recessed display and lower sill -->
+            <ellipse cx="217" cy="344" rx="92" ry="5" fill="#263842" opacity=".48"/>
+            <path d="M145 321L157 309H276L288 321Z" fill="#e0e8e7" stroke="#455562" stroke-width="1.6"/>
+            <path d="M145 321H288V347H145Z" fill="#334957" stroke="#adbfc3" stroke-width="2"/>
+            <rect x="158" y="323" width="117" height="22" rx="2" fill="#08161e"/>
+            <text id="scale" x="216" y="341" fill="#b0e4ff" font-size="21" font-weight="700" text-anchor="middle"></text>
+            <path d="M107 353H326" stroke="#97acb4" stroke-width="5"/>
+            <path d="M96 369H337" stroke="#314450" stroke-width="3"/>
+            <!-- Passenger, feet on the platform. No artificial jump on release. -->
+            <g stroke-linejoin="round">
+              <path d="M189 222L245 222L243 259L241 302H221L217 245L212 302H192L189 257Z" fill="#233748" stroke="#182b3a" stroke-width="2"/>
+              <path d="M192 231L200 238L197 294H193ZM221 239L226 235L227 295H223Z" fill="#415463"/>
+              <path d="M193 298H212V315H180Q178 308 185 305ZM222 298H241L249 305Q256 308 254 315H222Z" fill="#172838"/>
+              <path d="M180 314H212M222 314H254" stroke="#eef2eb" stroke-width="4"/>
+              <path d="M181 218L181 230Q176 237 181 243Q187 248 190 239L190 217ZM244 218V236Q244 247 251 244Q257 241 254 232V218Z" fill="#dc956b" stroke="#9f5c41" stroke-width="1.4"/>
+              <path d="M204 165Q185 166 180 179L174 207L177 230L191 229L192 212L190 231Q216 235 245 231L243 210L244 229L258 230L259 203L253 179Q250 169 233 165Z" fill="url(#shirt)" stroke="#954e26" stroke-width="1.7"/>
+              <path d="M193 185L189 218M241 185L245 218M189 226Q215 230 245 226M199 218L204 207H230L235 218" fill="none" stroke="#ac612f" stroke-width="2"/>
+              <path d="M201 178Q190 161 200 159L233 157Q245 161 234 177L218 186Z" fill="#ce783a" stroke="#a9582b" stroke-width="1.5"/>
+              <path d="M209 152V167L217 176L225 167V152" fill="#bf7751"/>
+              <path d="M201 139Q198 131 208 126Q224 116 232 135L232 145Q237 142 235 150L231 153Q225 164 217 164Q208 163 203 152Q197 149 199 144L202 145Z" fill="#edae80" stroke="#b5724e" stroke-width="1"/>
+              <path d="M201 148Q193 136 200 126L196 127Q205 117 218 119Q235 118 235 135L232 148L228 138L226 131Q219 139 206 138L210 133Q204 136 201 148Z" fill="#21303b"/>
+              <path d="M210 145v1M224 145v1M214 155q3 2 6 0" stroke="#4c3932" fill="none" stroke-width="2" stroke-linecap="round"/>
+              <path d="M210 181V194M224 181V191" stroke="#fff2cc" stroke-width="2" stroke-linecap="round"/>
+            </g>
+          </g>
+        </svg>
       </div>
 
-      <div class="control-group">
-        <div class="var-block">
-          <div class="var-row">
-            <label for="mass">Passenger mass m <small lang="zh-HK">乘客質量</small></label>
-            <output id="massOut" for="mass">60 kg</output>
+      <div class="motion">
+        <div class="state" role="status">
+          <span id="phase"></span>
+          <strong id="relation"></strong>
+        </div>
+        <div class="kinematics">
+          <div class="reading speed">
+            <svg viewBox="0 0 20 58" aria-hidden="true"><path d="M10 55V6m-8 9L10 5l8 10"/></svg>
+            <div><i>v</i> <span id="velocity"></span> <small>m/s</small></div>
           </div>
+          <div class="reading accel">
+            <svg viewBox="0 0 20 58" aria-hidden="true"><path d="M10 55V6m-8 9L10 5l8 10"/></svg>
+            <div><i>a</i> <span id="acceleration"></span> <small>m/s²</small></div>
+          </div>
+        </div>
+        <div class="forces">
+          <svg id="forceDiagram" viewBox="0 0 40 320" aria-hidden="true" preserveAspectRatio="none">
+            <path id="rArrow" class="normal"/>
+            <path id="wArrow" class="weight"/>
+            <circle cx="20" cy="186" r="6.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>
+          </svg>
+          <div class="reading normal">
+            <div><i>R</i> <span id="normal"></span> <small>N</small></div>
+            <span class="caption" data-en="Normal reaction" data-zh="支持力"></span>
+          </div>
+          <div class="reading weight">
+            <div><i>W</i> <span id="weight"></span> <small>N</small></div>
+            <span class="caption" data-en="Weight" data-zh="重量"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="console">
+      <div class="drive">
+        <button id="up" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16 12 7l8 9"/></svg>
+          <span data-en="Up" data-zh="上升"></span>
+        </button>
+        <button id="down" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8 9 8-9"/></svg>
+          <span data-en="Down" data-zh="下降"></span>
+        </button>
+        <button id="hold" type="button" data-en="Hold speed" data-zh="保持速度"></button>
+        <button id="brake" type="button" data-en="Brake" data-zh="減速至停"></button>
+      </div>
+      <div class="tools">
+        <button id="freeFall" type="button" data-en="Free fall" data-zh="自由下落"></button>
+        <button id="play" type="button">Pause</button>
+        <button id="reset" type="button">Reset</button>
+      </div>
+      <div class="settings">
+        <div class="parameter">
+          <label for="mass" data-en="Mass" data-zh="質量"></label>
           <input type="range" id="mass" min="30" max="100" step="5" value="60">
-          <div class="ends"><span>30 kg</span><span>100 kg</span></div>
+          <output id="massOut" for="mass"></output>
         </div>
-      </div>
-
-      <div class="control-group" id="journeyControls">
-        <div class="var-block">
-          <div class="var-row">
-            <label for="timeline">Journey time t <small lang="zh-HK">行程時間</small></label>
-            <output id="timeOut" for="timeline">3.50 s</output>
-          </div>
-          <input type="range" id="timeline" min="0" max="22" step="0.05" value="3.5">
-          <div class="ends"><span>0 s</span><span><span lang="en">11 s (Top)</span><span lang="zh-HK">11 s（頂層）</span></span><span>22 s</span></div>
+        <div class="parameter">
+          <label for="strength"><span data-en="Start / brake" data-zh="起動／煞停"></span> |a|</label>
+          <input type="range" id="strength" min="0.5" max="5" step="0.5" value="2">
+          <output id="strengthOut" for="strength"></output>
         </div>
-
-        <div class="transport-bar rail-push-bottom">
-          <button type="button" id="play">Play <small lang="zh-HK">播放</small></button>
-          <button type="button" id="reset">Reset <small lang="zh-HK">重設</small></button>
-        </div>
-      </div>
-
-      <div class="control-group" id="sandboxControls" hidden>
-        <h2 class="group-title">Motion Direction v <small lang="zh-HK">運動方向 v</small></h2>
-        <div class="preset-row" id="velDirPicker">
-          <button type="button" data-vdir="up" aria-pressed="true">Moving Up ↑ <small lang="zh-HK">向上運動</small></button>
-          <button type="button" data-vdir="rest" aria-pressed="false">At Rest <small lang="zh-HK">靜止</small></button>
-          <button type="button" data-vdir="down" aria-pressed="false">Moving Down ↓ <small lang="zh-HK">向下運動</small></button>
-        </div>
-
-        <div class="var-block">
-          <div class="var-row">
-            <label for="sandboxAcc">Acceleration a <small lang="zh-HK">加速度 (+向上)</small></label>
-            <output id="accOut" for="sandboxAcc">+2.00 m s⁻²</output>
-          </div>
-          <input type="range" id="sandboxAcc" min="-9.81" max="5.0" step="0.1" value="2.0">
-          <div class="ends"><span><span lang="en">−9.81 (Free fall)</span><span lang="zh-HK">−9.81（自由落體）</span></span><span>0</span><span>+5.0 m s⁻²</span></div>
-        </div>
-
-        <div class="preset-row">
-          <button type="button" id="sbZero" class="ui-btn">a = 0</button>
-          <button type="button" id="sbFreeFall" class="ui-btn">a = −g (Free fall) <small lang="zh-HK">a = −g（自由落體）</small></button>
-        </div>
-      </div>
-    </aside>
-
-    <div class="stage-col">
-      <div class="checkpoints" id="checkpointBar" data-lab-localized></div>
-
-      <div class="status-banner" id="statusBanner" data-lab-localized></div>
-
-      <section class="figure-card">
-        <div class="figure-head">
-          <h2 id="sceneTitle">Lift Cabin, Weighing Scale &amp; Passenger FBD <small lang="zh-HK">升降機、磅秤與乘客隔離體圖</small></h2>
-          <div class="legend-row" id="legendRow" data-lab-localized></div>
-        </div>
-        <svg id="apparatus" class="svg-frame" viewBox="0 0 740 280" role="img" aria-label="Lift cabin with weighing scale and passenger free-body diagram" data-lab-localized></svg>
-      </section>
-
-      <div class="readout-strip" id="readoutStrip" data-lab-localized></div>
-
-      <div class="two-col-charts" id="journeyCharts">
-        <section class="figure-card">
-          <div class="figure-head">
-            <h2>Velocity–Time Graph <small lang="zh-HK">速度－時間圖 (+向上)</small></h2>
-          </div>
-          <svg id="velChart" class="svg-frame" viewBox="0 0 380 205" role="img" aria-label="Lift velocity against time" data-lab-localized></svg>
-        </section>
-
-        <section class="figure-card">
-          <div class="figure-head">
-            <h2>Scale Reading R–Time Graph <small lang="zh-HK">視重 R－時間圖</small></h2>
-          </div>
-          <svg id="normalChart" class="svg-frame" viewBox="0 0 380 205" role="img" aria-label="Scale reading R against time" data-lab-localized></svg>
-        </section>
-      </div>
-
-      <div class="drawers">
-        <details class="drawer">
-          <summary>Step-by-step Equations <small lang="zh-HK">逐步計算（正方向向上）</small></summary>
-          <div class="drawer-body" id="workingBody" data-lab-localized></div>
-        </details>
-        <details class="drawer">
-          <summary>Quick Self-Check (3 Questions) <small lang="zh-HK">自我檢測（三題常見迷思）</small></summary>
-          <div class="drawer-body" id="quizBody" data-lab-localized></div>
-        </details>
       </div>
     </div>
   </section>
+
+  <div class="extras">
+    <details id="graphs">
+      <summary><span lang="en">Graphs</span><span lang="zh-HK">圖線</span></summary>
+      <div class="history" data-lab-localized>
+        <div class="plots">
+          <svg id="velChart" viewBox="0 0 400 180" role="img"></svg>
+          <svg id="normalChart" viewBox="0 0 400 180" role="img"></svg>
+        </div>
+        <div class="parameter">
+          <label for="timeline" data-en="Review" data-zh="回看"></label>
+          <input type="range" id="timeline" min="0" max="0" step="any" value="0">
+          <output id="timeOut" for="timeline"></output>
+        </div>
+      </div>
+    </details>
+    <details id="working">
+      <summary><span lang="en">Equations</span><span lang="zh-HK">算式</span></summary>
+      <div id="workingBody" data-lab-localized>
+        <span data-en="Upward is positive" data-zh="以向上為正方向"></span>
+        <div id="weightCalc"></div><div id="normalCalc"></div><div id="netCalc"></div>
+      </div>
+    </details>
+    <details>
+      <summary><span lang="en">Quick check</span><span lang="zh-HK">自我檢測</span></summary>
+      <div id="quizBody" data-lab-localized></div>
+    </details>
+  </div>
 
   <!-- shared-footer -->
 <footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
