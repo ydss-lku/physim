@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en" data-page="me04-bungee-jump">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title data-en="Bungee jump · YD Physics" data-zh="笨豬跳 · YD Physics">Bungee jump · YD Physics</title>
+<meta name="description" content="Track the jumper from O to R. Compare the force arrows with the velocity, acceleration and tension graphs as the cord stretches. 由 O 到 R 追蹤跳躍者的運動，對照繩伸長時的受力箭嘴、速度、加速度和張力時間圖。">
+<link rel="canonical" href="https://ydss-lku.github.io/physim/me04-bungee-jump.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="YD Physics">
+<meta property="og:title" content="Bungee Jump · 笨豬跳 | YD Physics">
+<meta property="og:description" content="Track the jumper from O to R. Compare the force arrows with the velocity, acceleration and tension graphs as the cord stretches. 由 O 到 R 追蹤跳躍者的運動，對照繩伸長時的受力箭嘴、速度、加速度和張力時間圖。">
+<meta property="og:url" content="https://ydss-lku.github.io/physim/me04-bungee-jump.html">
+<meta property="og:image" content="https://ydss-lku.github.io/physim/assets/share/me04-bungee-jump.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A jumper between Q and R with force arrows and live readings. 跳躍者位於 Q 與 R 之間，畫面顯示受力箭嘴和即時讀數。">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bungee Jump · 笨豬跳 | YD Physics">
+<meta name="twitter:description" content="Track the jumper from O to R. Compare the force arrows with the velocity, acceleration and tension graphs as the cord stretches. 由 O 到 R 追蹤跳躍者的運動，對照繩伸長時的受力箭嘴、速度、加速度和張力時間圖。">
+<meta name="twitter:image" content="https://ydss-lku.github.io/physim/assets/share/me04-bungee-jump.png">
+<meta name="twitter:image:alt" content="A jumper between Q and R with force arrows and live readings. 跳躍者位於 Q 與 R 之間，畫面顯示受力箭嘴和即時讀數。">
+<link rel="stylesheet" href="cyberpunk-assets/augmented-ui.min.css">
+<link rel="stylesheet" href="assets/author-credit.css">
+<link rel="stylesheet" href="assets/night-instrument.css">
+<link rel="stylesheet" href="assets/me04-bungee-jump.css">
+<script src="assets/night-theme.js"></script>
+<script src="assets/language-copy.js"></script>
+<script src="assets/language.js"></script>
+<script defer src="assets/control-icons.js"></script>
+<script defer src="assets/me04-bungee-jump-model.js"></script>
+<script defer src="assets/me04-bungee-jump.js"></script>
+</head>
+<body>
+<main>
+<a href="force-and-motion.html" class="topic-link"><span lang="en">ME04 · Newton’s Laws</span><span lang="zh-HK">ME04 · 牛頓定律</span></a>
+<div data-lab-localized>
+<header>
+  <div class="heading"><h1 data-word="title"></h1><span class="source">HKALE 2013 Q7</span></div>
+  <button id="configure" aria-expanded="false" aria-controls="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 18h10m4 0h4M3 12h11m4 0h3"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg>
+    <span data-word="settings"></span>
+  </button>
+  <span class="page-mark" role="img" aria-label="YD Physics"></span>
+</header>
+<section id="settings" hidden>
+  <label><span data-word="mass"></span> <output for="mass"></output><input type="range" id="mass" min="50" max="100" step="5" value="75"></label>
+  <label><span data-word="length"></span> <output for="length"></output><input type="range" id="length" min="10" max="20" step="1" value="15"></label>
+  <label><span data-word="spring"></span> <output for="spring"></output><input type="range" id="spring" min="49" max="122.5" step=".5" value="73.5"></label>
+  <button id="defaults" data-word="defaults"></button>
+  <div class="assumptions"><span data-word="law"></span> · <i>g</i> = 9.8 m s⁻²</div>
+  <details id="reference">
+    <summary><span data-word="strain"></span> <b id="strainValue"></b> · <span id="comparison"></span></summary>
+    <p><span data-word="study"></span> <a href="https://link.springer.com/article/10.1007/BF02915920" target="_blank" rel="noopener noreferrer">Kockelman &amp; Hubbard (2004)</a></p>
+  </details>
+</section>
+<div class="workbench">
+<div id="views">
+  <div class="phase">
+    <strong id="phaseName" aria-live="polite"></strong>
+    <div class="quantities">
+      <span><span data-word="drop"></span> <b id="distance"></b> m</span>
+      <span><span data-word="stretch"></span> <b id="extension"></b> m</span>
+    </div>
+    <div id="balance"></div>
+  </div>
+  <div class="lab">
+    <section class="flight">
+      <div class="cap">
+        <h2 data-word="jumper"></h2>
+        <button id="vectors" aria-pressed="true">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3.2"/><path class="slash" d="M3 3L21 21"/></svg>
+          <span data-word="forces"></span>
+        </button>
+      </div>
+      <div class="illustration"><svg xmlns="http://www.w3.org/2000/svg" id="scene" viewBox="-280 0 560 340" role="img">
+<defs>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="var(--sky0)"/><stop offset=".55" stop-color="var(--sky1)"/><stop offset="1" stop-color="var(--sky2)"/>
+  </linearGradient>
+  <linearGradient id="stone" x2=".8" y2=".4">
+    <stop stop-color="var(--crag)"/><stop offset="1" stop-color="var(--forest)"/>
+  </linearGradient>
+  <linearGradient id="river" x2=".12" y2="1">
+    <stop stop-color="var(--haze)"/><stop offset="1" stop-color="var(--water)"/>
+  </linearGradient>
+  <linearGradient id="jacket">
+    <stop stop-color="#cf4f27"/><stop offset=".65" stop-color="#ff833e"/><stop offset="1" stop-color="#ffbd66"/>
+  </linearGradient>
+  <linearGradient id="beam" x2="0" y2="1">
+    <stop stop-color="#9aaeb0"/><stop offset=".4" stop-color="#587681"/><stop offset="1" stop-color="#37515b"/>
+  </linearGradient>
+  <pattern id="truss" width="34" height="21" patternUnits="userSpaceOnUse" y="48">
+    <path d="M0 0L17 20 34 0M0 20V0M17 20V0" fill="none" stroke="#273f4b" stroke-width="4"/>
+    <path d="M0 0L17 20 34 0" fill="none" stroke="#92a8a9" stroke-width="1.7"/>
+  </pattern>
+  <pattern id="rail" width="18" height="16" patternUnits="userSpaceOnUse" y="30">
+    <path d="M2 1V16M0 7H18" fill="none" stroke="#a6babc" stroke-width="1.6"/>
+  </pattern>
+  <path id="fir" d="M0 0l-4 12 2-1-5 11 4-2-6 12h7v5h4v-5h7L3 20l4 2-5-11 2 1z"/>
+  <g id="copse">
+    <use href="#fir" transform="translate(0 4) scale(.6)"/><use href="#fir" x="9" y="-10"/>
+    <use href="#fir" transform="translate(17 3) scale(.72)"/><use href="#fir" x="27" y="-13"/>
+    <use href="#fir" transform="translate(36 8) scale(.5)"/><use href="#fir" transform="translate(42 2) scale(.74)"/>
+    <use href="#fir" x="52" y="-9"/>
+  </g>
+</defs>
+<!-- The background stays fixed to the bridge. Only the point mass and its cord move. -->
+<g aria-hidden="true">
+  <path fill="url(#sky)" d="M-800 0H800V340H-800Z"/>
+  <g fill="var(--haze)" opacity=".37">
+    <path d="M119 68h199c-21-6-29-5-39-6-10-14-28-10-35-7-9-18-46-19-57 1-18-4-29 3-33 8z"/>
+    <path d="M-208 118h159l-18-4c-9-10-22-10-31-6-7-16-35-20-47 0-13-4-27 2-30 7z"/>
+    <path d="M51 95h85l-23-3q-10-8-19-2-11-12-24 2z"/>
+  </g>
+  <path fill="var(--far)" d="M-800 132L-281 68-201 114-162 105-139 120-112 113-94 129-73 138-56 154-31 162-16 157 8 171 42 151 52 153 84 124 99 127 132 103 160 113 193 89 208 96 241 71 254 72 268 63 366 91 800 35V316H-800Z"/>
+  <path fill="var(--ridge)" d="M-800 98H-289L-229 126-200 126-158 155-132 164-114 178-84 183-53 204-38 206 15 238 78 202 118 186 135 162 176 147 232 107 257 110 314 81 800 80V316H-800Z"/>
+  <path fill="var(--middle)" d="M-800 110H-215L-162 174-134 184-121 198-111 222-96 236-78 241-65 258-26 278 9 293 30 284 64 262 101 246 131 224 157 211 171 179 203 171 235 151 264 132 280 135 334 86H800V320H-800Z"/>
+  <g fill="var(--middle)">
+    <use href="#copse" transform="translate(150 192) rotate(-19) scale(.5)"/>
+    <use href="#copse" transform="translate(173 173) rotate(-8) scale(.42)"/>
+    <use href="#copse" transform="translate(-143 182) rotate(20) scale(.5)"/>
+  </g>
+  <path fill="url(#river)" d="M-110 315Q-22 308 21 310L-22 306 800 301V340H-800V322Z"/>
+  <path fill="var(--middle)" d="M-130 284L-11 290 58 282 127 303 12 309-12 310-50 314-137 319Z"/>
+  <path stroke="var(--haze)" stroke-width="1.5" fill="none" opacity=".66" d="M-39 320H40m-2-5h38m-94 12h22m27 4h34m-156 3h77m14-18h17m-81 9h23"/>
+  <!-- Incised ridges frame the path, without moving the vertical scale. -->
+  <path fill="url(#stone)" d="M-800 31H-265L-241 54-206 57-182 84-174 126-161 131-154 169-138 179-128 204-135 248-113 240-107 264-98 268-88 291-64 298-56 314-42 319-800 340Z"/>
+  <path fill="var(--crag)" d="M-800 63H-211L-202 121-185 136-178 206-166 225-162 188-147 216-153 256-131 278-133 286-100 306-80 330-800 340Z"/>
+  <path fill="var(--forest)" d="M800 66H329L273 97 257 147 225 156 199 207 202 229 186 238 174 270 151 276 130 294 113 298 107 310 78 319 800 340Z"/>
+  <path fill="var(--crag)" d="M800 102H321L292 167 272 168 238 255 236 228 224 271 207 280 195 295 178 289 165 303 156 316 112 322 800 340Z"/>
+  <g fill="var(--forest)">
+    <use href="#copse" transform="translate(193 197) rotate(-19) scale(.73)"/>
+    <use href="#copse" transform="translate(220 147) rotate(-9) scale(.98)"/>
+    <use href="#copse" transform="translate(256 134) rotate(-12)"/>
+    <use href="#copse" transform="translate(160 274) rotate(-25) scale(.5)"/>
+    <use href="#copse" transform="translate(-133 243) rotate(20) scale(.59)"/>
+    <use href="#copse" transform="translate(-192 121) rotate(16) scale(.7)"/>
+  </g>
+  <g fill="var(--near)">
+    <path d="M-800 215H-223L-189 257-124 303-70 340H-800ZM800 201H355L265 275 210 285 168 325 139 340H800Z"/>
+    <use href="#copse" transform="translate(-266 198) scale(1.48)"/>
+    <use href="#copse" transform="translate(-207 237) rotate(19) scale(1.4)"/>
+    <use href="#copse" transform="translate(-154 284) rotate(19) scale(.8)"/>
+    <use href="#copse" transform="translate(177 292) rotate(-17) scale(1.18)"/>
+    <use href="#copse" transform="translate(230 259) rotate(-18) scale(1.6)"/>
+  </g>
+  <!-- Bridge, railing and launch platform -->
+  <g stroke-linejoin="round">
+    <path d="M-249 50h29l-3 101h-23Z" fill="url(#beam)" stroke="#1c333e" stroke-width="3"/>
+    <path d="M-275 112l16 7 9 9 35 2 7 10 6 36-53-5Z" fill="var(--crag)"/>
+    <path d="M-233 0v45m-189-40q102 47 190-36 51 56 169 66" fill="none" stroke="#18333e" stroke-width="5"/>
+    <path d="M-233 0v45m-189-40q102 47 190-36 51 56 169 66" fill="none" stroke="#d48c60" stroke-width="2.7"/>
+    <path d="M-195 0v44m25-36v36m25-28v28m25-20v20m25-14v14" fill="none" stroke="#92aaae" stroke-width="2"/>
+    <path d="M-800 46H-65V69H-800Z" fill="url(#truss)"/>
+    <path d="M-800 69H-64l38-21" fill="none" stroke="#152d36" stroke-width="6"/>
+    <path d="M-800 68H-64l38-21" fill="none" stroke="#708c93" stroke-width="3"/>
+    <path d="M-800 30H-52V46H-800Z" fill="url(#rail)"/>
+    <path d="M-800 30H-52V46" fill="none" stroke="#e4a26d" stroke-width="3.2"/>
+    <path d="M-800 45H-8V52H-800Z" fill="url(#beam)" stroke="#1a3039" stroke-width="2"/>
+    <path d="M-68 44H-5v9h-65Z" fill="#263c45" stroke="#a4b3ac"/>
+    <path d="M-66 51l5-5m6 5 5-5m6 5 5-5m6 5 5-5m6 5 5-5" stroke="#ffd177" stroke-width="4"/>
+    <path d="M-10 48H0" stroke="#cad5d6" stroke-width="5"/>
+    <circle cy="48" r="5" stroke="#ffe19d" stroke-width="2.5" fill="#293943"/>
+  </g>
+</g>
+<g id="stations"></g>
+<path id="ropeShadow" fill="none" stroke="#142720" stroke-width="5.8" stroke-linecap="round"/>
+<path id="rope" fill="none" stroke="#f4c154" stroke-width="3.2" stroke-linecap="round"/>
+<g id="traveller">
+  <g id="jumper" stroke="#172e3b" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+    <g id="backLeg"><path fill="#355877" d="M-4-2l10 4 5 13-3 9-5-1 2-8-8-7Z"/><path d="M3 21l6 1 4 4-11-1z" fill="#abb5b1"/></g>
+    <g id="rearArm"><path d="M4-13l11 5 6-8" fill="none" stroke-width="6"/><path d="M4-13l11 5 6-8" fill="none" stroke-width="3.3" stroke="#e97437"/><circle cx="21" cy="-17" r="2.6" fill="#ffc188"/></g>
+    <path fill="url(#jacket)" d="M-6 2l-1-12q1-8 8-9 8-1 8 7L5 3Z"/>
+    <path fill="#f7ad74" d="M-1-18l-1-8 10-1 1 7-5 4Z"/>
+    <path d="M-4-24q0-9 8-8 6 0 7 7l-12 2-1 3-2-1z" fill="#ffbc42"/>
+    <path d="M4-24l7-1-1 3-4 1z" fill="#5d9caf"/>
+    <path d="M-4-16L2-2l5-12" stroke-width="2.8" fill="none"/>
+    <g id="frontLeg"><path d="M-6-1l10 3-3 12-5 9-6-2 5-10Z" fill="#4c85a9"/><path d="M-10 20l6 2 2 5-10-3Z" fill="#e0d9c7"/></g>
+    <path d="M-7-3H6L5 3H-6Z" fill="#303e51"/>
+    <path d="M-5-1H4" stroke="#e4b476" stroke-width="1.6"/>
+    <g id="frontArm"><path d="M-3-12l-11 5-7-8" fill="none" stroke-width="7"/><path d="M-3-12l-11 5-7-8" fill="none" stroke-width="4" stroke="#ff9142"/><circle cx="-22" cy="-16" r="2.8" fill="#ffc188"/></g>
+  </g>
+  <g id="forceArrows">
+    <path id="tensionArrow" fill="var(--tension)"/><path id="weightArrow" fill="var(--weight)"/>
+    <text id="tensionTag" class="forceTag">T</text>
+    <text id="weightTag" class="forceTag">W</text>
+  </g>
+  <circle r="4" fill="#fff" stroke="#172832" stroke-width="1.7"/>
+</g>
+</svg></div>
+    </section>
+    <section class="readouts">
+      <div class="cap"><h2 data-word="forceTitle"></h2><span class="hint" data-word="noDrag"></span></div>
+      <div class="meters" id="meters"></div>
+      <div class="stats">
+        <div class="speed"><span data-word="velocity"></span><div><b id="vel"></b> m s⁻¹</div><svg viewBox="0 0 24 60" aria-hidden="true"><path id="vArrow"/></svg></div>
+        <div class="accel"><span data-word="accel"></span><div><b id="acc"></b> m s⁻²</div><svg viewBox="0 0 24 60" aria-hidden="true"><path id="aArrow"/></svg></div>
+      </div>
+    </section>
+  </div>
+  <div class="controls">
+    <div class="points" role="group"><button>O</button><button>P</button><button>Q</button><button>R</button></div>
+    <button id="play" data-lab-icon="play"><span class="control-glyph" aria-hidden="true"></span></button>
+    <div class="transport"><input type="range" min="0" max="1" step="any" value="0" id="timeline"><output for="timeline" id="clock"></output></div>
+    <button id="reset" data-lab-icon="start"><span class="control-glyph" aria-hidden="true"></span></button>
+    <select id="rate">
+      <option value=".1">0.1×</option><option value=".25">0.25×</option>
+      <option value=".5" selected>0.5×</option><option value="1">1×</option>
+    </select>
+    <label class="check"><input type="checkbox" id="returnTrip"><span data-word="rebound"></span></label>
+  </div>
+  <section class="graphs">
+    <div class="plots">
+      <div class="speed"><h2 data-word="vGraph"></h2><svg class="chart" id="vGraph" role="slider" tabindex="0"></svg></div>
+      <div class="accel"><h2 data-word="aGraph"></h2><svg class="chart" id="aGraph" role="slider" tabindex="0"></svg></div>
+      <div class="tension"><h2 data-word="tGraph"></h2><svg class="chart" id="tGraph" role="slider" tabindex="0"></svg></div>
+    </div>
+    <div class="graphNotes"><span data-word="sign"></span><span data-word="scrub"></span></div>
+  </section>
+</div>
+</div>
+</div>
+<!-- shared-footer -->
+<footer data-author-credit><span class="credit-lockup"><span class="credit-mark" role="img" aria-label="YD Physics"></span>Designed by Mr. Lai Ka Chun (LKU) | CPCYDSS | GPT-6.2 Astra</span><a class="usage-link" href="terms.html" translate="no">Terms of Use · <span lang="zh-HK">使用條款</span></a></footer>
+<!-- /shared-footer -->
+</main>
+<!-- shared-navigation -->
+<script>
+(()=>{const data= [["1 Heat and Gases · 熱和氣體","heat-and-gases.html",[["HG07 · Kinetic Theory 分子運動論",[["kinetic-theory.html","Open simulation → Kinetic Theory"]]]]],["2 Force and Motion · 力與運動","force-and-motion.html",[["ME01 · Motion 運動",[["me01-ticker-tape-timer.html","Ticker Tape Timer 打點計時器"],["me01-light-gate.html","Light Gate 光閘"]]],["ME02 · Motion Graphs 運動線圖",[["instantaneous-velocity.html","Instantaneous Velocity 瞬時速度"],["motion-graph-practice.html","Motion Graph Practice 運動線圖練習"]]],["ME04 · Newton’s Laws 牛頓定律",[["newton-second-law.html","Newton’s second law of motion 牛頓運動第二定律"],["falling-with-air-resistance.html","Falling with air resistance 空氣阻力下的下落運動"],["me04-bungee-jump.html","Bungee jump 笨豬跳"],["me04-friction.html","Friction 摩擦力"],["me04-connected-bodies.html","Connected bodies & internal forces 連接體與內力"],["me04-lift-apparent-weight.html","Apparent weight in a lift 升降機內的視重"]]],["ME09 · Projectile Motion 拋體運動",[["projectile-motion.html","Projectile motion 斜拋運動"]]]]],["3 Wave Motion · 波動","wave-motion.html",[["OP01 · Reflection and Refraction 反射與折射",[["pinhole-camera.html","Pinhole Camera 針孔相機"],["laws-of-reflection.html","Laws of Reflection 反射定律"],["mirror-image.html","Mirror Image 1 平面鏡成像 1"],["mirror-rotation.html","Mirror Rotation 旋轉平面鏡"],["mirror-image-2.html","Mirror Image 2 平面鏡成像 2"],["cyrus.html","Reflection and Refraction · Designed by Cyrus Cheung"],["snells-law.html","Snell’s Law 斯涅爾定律"]]]]],["4 Electricity and Magnetism · 電與磁","electricity-and-magnetism.html",[["EM01 · Electrostatics 靜電學",[["electric-field.html","Electric field visualization 電場可視化"]]],["S2 · Unit 8 Making Use of Electricity 電的應用",[["s2-circuit-board.html","Circuit workbench 電路實驗板"]]],["EM04 · Electromagnetism 電磁學",[["magnetic-field.html","Magnetic fields 磁場模擬"]]]]],["5 Radioactivity and Nuclear Energy · 放射現象與核能","radioactivity-and-nuclear-energy.html",[["RA02 · Radioactive Decay 放射性衰變",[["radioactive-decay.html","Radioactive Decay Simulation 放射性衰變模擬"]]]]],["E2 Atomic World · 微觀世界","atomic-world.html",[["AW03 · Probing into the Nanoscale 探索納米世界",[["rayleigh-criterion.html","Rayleigh Criterion 瑞利判據"]]]]],["E3 Energy and Use of Energy · 能量和能源的使用","energy-and-use-of-energy.html",[["EU01 · Lighting 照明",[["eu01-doping.html","Doping silicon · 硅的摻雜"],["eu01-pn-junction.html","Formation of a p–n junction · p–n 結的形成"],["eu01-led.html","How an LED emits light · 發光二極管如何發光"]]],["EU04 · Energy sources 能源",[["eu04-wind-turbine.html","Wind turbine 風力發電機"],["eu04-hydroelectric-turbine.html","Hydroelectric turbine 水力發電機"]]]]],["Mathematics · 數學補充","mathematics.html",[["M2 · Calculus 微積分",[["m2-differentiation-principle.html","Differentiation 微分原理"],["m2-integration-principle.html","Integration 積分原理"]]]]],["S1 Science · 中一科學","s1-science.html",[["Vertical section diagrams · 縱切面圖",[["s1-vertical-sections.html","Laboratory apparatus · 實驗室儀器"]]],["Separating mixtures · 分離混合物",[["seawater-distillation.html","Seawater distillation · 海水蒸餾實驗"]]]]]],file=location.pathname.split('/').pop()||'index.html',host=document.createElement('lab-navigation');document.body.prepend(host);const root=host.attachShadow({mode:'open'});root.innerHTML=`<style>:host{display:block;position:relative;z-index:2;color:#283b33;background:#f4f3eb;border-bottom:1px solid #c9d0c3;font:15px/1.45 system-ui,sans-serif}nav,section{max-width:1080px;margin:auto;padding:7px 12px}nav{display:flex;justify-content:space-between;align-items:center;gap:5px}a{color:#185542}nav a,button,select{font:inherit;border-radius:7px;padding:9px;text-decoration:none}button{color:white;background:#365747;border:0;cursor:pointer}select{width:100%;margin:4px 0;color:#26372f;background:white}section{max-height:65vh;overflow:auto}section a{display:block;padding:7px}strong{display:block;margin-top:9px}</style><nav><a href="index.html">⌂ Home 首頁</a><button aria-expanded="false" aria-controls="menu">Simulations 模擬目錄 ▾</button></nav><section hidden id="menu"><label>Topic 選擇課題<select></select></label><div></div></section>`;const q=s=>root.querySelector(s),sel=q('select'),menu=q('section'),btn=q('button');data.forEach(([n],i)=>sel.add(new Option(n,i)));sel.selectedIndex=Math.max(0,data.findIndex(([,u,g])=>u===file||g.some(([,ls])=>ls.some(([l])=>l===file))));function render(){let box=q('section div');box.replaceChildren();function link(u,n){let a=document.createElement('a');a.href=u;a.textContent=(u===file?'✓ ':'')+n;if(u===file)a.setAttribute('aria-current','page');box.append(a)}let [,,g]=data[sel.selectedIndex];if(!g.length)box.textContent='No simulations yet · 暫未有模擬';for(let [n,ls] of g){let h=document.createElement('strong');h.textContent=n;box.append(h);ls.forEach(pair=>link(...pair))}}installThemes(host,root,btn);sel.onchange=render;render();btn.onclick=()=>{menu.hidden=!menu.hidden;btn.setAttribute('aria-expanded',String(!menu.hidden))};root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){btn.click();btn.focus()}})})();
+</script>
+<!-- /shared-navigation -->
+</body>
+</html>
